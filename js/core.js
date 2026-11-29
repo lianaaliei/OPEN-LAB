@@ -499,3 +499,36 @@
     else if (parts[0] === 'mylab') { document.title = 'My Lab — OPEN LAB'; show('mylab'); if (OL.renderMyLab) OL.renderMyLab(); }
     else { show('home'); renderHome(); }
   }
+
+  OL.start = function () {
+    views.home = document.getElementById('view-home');
+    views.exp = document.getElementById('view-exp');
+    views.about = document.getElementById('view-about');
+    views.mylab = document.getElementById('view-mylab');
+    drawer = document.getElementById('learn-drawer');
+    learnBody = document.getElementById('learn-body');
+    learnBtn = document.getElementById('exp-learn');
+    learnBtn.addEventListener('click', openDrawer);
+    var closers = drawer.querySelectorAll('[data-close]');
+    for (var i = 0; i < closers.length; i++) closers[i].addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+
+    var panelEl = document.getElementById('exp-panel'), handle = document.getElementById('sheet-handle');
+    handle.addEventListener('click', function () {
+      // cycle: open -> tall -> collapsed -> open
+      if (panelEl.classList.contains('is-collapsed')) { panelEl.classList.remove('is-collapsed'); handle.setAttribute('aria-expanded', 'true'); }
+      else if (panelEl.classList.contains('is-tall')) { panelEl.classList.remove('is-tall'); panelEl.classList.add('is-collapsed'); handle.setAttribute('aria-expanded', 'false'); }
+      else panelEl.classList.add('is-tall');
+    });
+
+    var search = document.getElementById('home-search');
+    search.addEventListener('input', function () { query = search.value; renderHome(); });
+
+    started = true;
+    renderFilters();
+    renderHome();
+    window.addEventListener('hashchange', route);
+    route();
+    setTimeout(function () { document.getElementById('loader').classList.add('is-done'); }, 650);
+  };
+})();
