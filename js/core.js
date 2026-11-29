@@ -292,3 +292,65 @@
         draw: draw
       };
     };
+
+    /* data table with Record / Clear / CSV */
+    ui.table = function (o) {
+      var rows = [], row = ui.row();
+      var rec = ui.button('● Record', function () {
+        var r = o.record && o.record();
+        if (r) {
+          rows.push(r); render(); OL.toast('Trial ' + rows.length + ' recorded');
+          if (current) { var id = current.id; OL.progress.update(function (p) { p.trials[id] = (p.trials[id] || 0) + 1; }); }
+        }
+      }, 'btn--primary', row);
+      ui.button('Clear', function () { rows = []; render(); }, '', row);
+      ui.button('CSV', function () {
+        if (!rows.length) { OL.toast('Record a trial first'); return; }
+        var lines = [['Trial'].concat(o.columns.map(function (c) { return c.label + (c.unit ? ' (' + c.unit + ')' : ''); }))];
+        rows.forEach(function (r, i) { lines.push([i + 1].concat(o.columns.map(function (c) { return cellText(c, r[c.key]); }))); });
+        var csv = lines.map(function (l) { return l.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
+        var a = el('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+        a.download = (o.filename || 'openlab-results') + '.csv';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      }, '', row);
+      var wrap = add(el('div', 'data-table-wrap')), tb = el('table', 'data-table'), th = el('thead'), body = el('tbody'), hr = el('tr');
+      hr.appendChild(el('th', null, '#'));
+      o.columns.forEach(function (c) { hr.appendChild(el('th', null, c.label + (c.unit ? ' (' + c.unit + ')' : ''))); });
+      th.appendChild(hr); tb.appendChild(th); tb.appendChild(body); wrap.appendChild(tb);
+      function cellText(c, v) { return typeof v === 'number' ? OL.fmt(v, c.decimals == null ? 2 : c.decimals) : v == null ? '' : String(v); }
+      function render() {
+        body.textContent = '';
+        if (!rows.length) {
+          var er = el('tr', 'empty-row'), td = el('td', null, 'No trials yet. Press Record.');
+          td.colSpan = o.columns.length + 1; er.appendChild(td); body.appendChild(er); return;
+        }
+        rows.forEach(function (r, i) {
+          var tr = el('tr'); tr.appendChild(el('td', null, String(i + 1)));
+          o.columns.forEach(function (c) { tr.appendChild(el('td', null, cellText(c, r[c.key]))); });
+          body.appendChild(tr);
+        });
+        wrap.scrollTop = wrap.scrollHeight;
+      }
+      render();
+      return { recordButton: rec, rows: function () { return rows; }, clear: function () { rows = []; render(); } };
+    };
+
+    /* Learn drawer */
+    ui.learn = function (o) { setupLearn(o); };
+
+    return ui;
+  }
+
+  /* ---------- Learn drawer ---------- */
+  var drawer, learnBody, learnBtn;
+  function openDrawer() { drawer.classList.add('is-open'); drawer.setAttribute('aria-hidden', 'false'); drawer.querySelector('.drawer__head .btn').focus(); }
+  function closeDrawer() { drawer.classList.remove('is-open'); drawer.setAttribute('aria-hidden', 'true'); }
+  function setupLearn(o) {
+    learnBody.textContent = '';
+    document.getElementById('learn-title').textContent = o.title || 'Learn';
+    (o.theory || []).forEach(function (b) {
+      if (typeof b === 'string') learnBody.appendChild(el('p', null, b));
+      else if (b.h) learnBody.appendChild(el('h3', null, b.h));
+      else if (b.f) learnBody.appendChild(el('div', 'formula', b.f));
+      else if (b.ul) { var ul = el('ul'); b.ul.forEach(function (t) { ul.appendChild(el('li', null, t)); }); learnBody.appendChild(ul); }
