@@ -124,3 +124,44 @@
           }
           c.fillStyle = '#93a0c4'; c.font = '10px system-ui, sans-serif'; c.textAlign = 'center';
           if (X(750) - X(380) > 26) c.fillText('visible', (X(380) + X(750)) / 2, T0 + 12);
+          c.textAlign = 'left'; c.fillText('UV ←', Math.max(Lm + 2, X(380) - 30), T0 + 26); c.fillText('→ infrared', Math.min(X(750) + 4, Lm + pw - 60), T0 + 26);
+        }
+        c.strokeStyle = 'rgba(147,160,196,0.18)'; c.lineWidth = 1; c.fillStyle = '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace';
+        var stepX = niceStep(S.xmax / 6);
+        c.textAlign = 'center';
+        for (var lx = 0; lx <= S.xmax + 1; lx += stepX) { c.beginPath(); c.moveTo(X(lx), T0); c.lineTo(X(lx), T0 + ph); c.stroke(); c.fillText(S.xmax > 5000 ? (lx / 1000).toFixed(stepX < 1000 ? 1 : 0) : lx.toFixed(0), X(lx), T0 + ph + 18); }
+        c.textAlign = 'right'; c.fillText(S.xmax > 5000 ? 'λ (µm)' : 'λ (nm)', Lm + pw, T0 + ph + 32);
+        for (var i = 0; i <= 4; i++) { var yv = S.ymax * i / 4; c.beginPath(); c.moveTo(Lm, Y(yv)); c.lineTo(Lm + pw, Y(yv)); c.stroke(); c.fillText(i ? si(yv, '').trim() : '0', Lm - 6, Y(yv) + 3); }
+        c.save(); c.translate(14, T0 + ph / 2); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.fillText('Spectral radiance  W/(m²·sr·nm)', 0, 0); c.restore();
+        c.save(); c.beginPath(); c.rect(Lm, T0, pw, ph); c.clip();
+        S.saved.forEach(function (sv) { curve(c, sv.T, sv.col, X, Y, pw, true); });
+        curve(c, S.T, 'rgb(' + starRGB(Math.max(S.T, 1500)).join(',') + ')', X, Y, pw, false);
+        var lp = WIEN / S.T * 1e9, pk = planck(lp, S.T);
+        c.setLineDash([4, 4]); c.strokeStyle = 'rgba(230,236,255,0.6)'; c.beginPath(); c.moveTo(X(lp), Y(pk)); c.lineTo(X(lp), T0 + ph); c.stroke(); c.setLineDash([]);
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(X(lp), Y(pk), 4, 0, 7); c.fill();
+        c.restore();
+        c.fillStyle = '#e6ecff'; c.font = '12px ui-monospace, Menlo, monospace'; c.textAlign = 'left';
+        if (Y(pk) > T0) c.fillText('λmax = ' + lamStr(lp), Math.min(X(lp) + 8, Lm + pw - 130), Math.max(T0 + 40, Y(pk) - 6));
+        S.saved.forEach(function (sv, k) { c.fillStyle = sv.col; c.fillText('— ' + sv.T + ' K', Lm + 10, T0 + 44 + k * 16); });
+        // star swatch
+        var sx = w - 58, sy = 70, rgb2 = starRGB(S.T), g = c.createRadialGradient(sx, sy, 4, sx, sy, 44);
+        g.addColorStop(0, 'rgba(' + rgb2.join(',') + ',1)'); g.addColorStop(0.45, 'rgba(' + rgb2.join(',') + ',0.85)'); g.addColorStop(1, 'rgba(' + rgb2.join(',') + ',0)');
+        c.fillStyle = g; c.beginPath(); c.arc(sx, sy, 44, 0, 7); c.fill();
+        c.fillStyle = '#e6ecff'; c.textAlign = 'center'; c.font = '600 13px system-ui, sans-serif'; c.fillText(S.T + ' K', sx, sy + 60);
+        c.fillStyle = '#93a0c4'; c.font = '11px system-ui, sans-serif'; c.fillText(look(), sx, sy + 76);
+        c.textAlign = 'left'; c.fillStyle = 'rgba(230,236,255,0.8)'; c.font = '12px ui-monospace, Menlo, monospace';
+        c.fillText('T = ' + S.T + ' K (' + (S.T - 273).toFixed(0) + ' °C)', Lm, 20);
+      }
+      function curve(c, T, color, X, Y, pw, dashed) {
+        c.strokeStyle = color; c.lineWidth = dashed ? 1.5 : 2.5; if (dashed) c.setLineDash([6, 4]);
+        c.beginPath();
+        for (var i = 1; i <= pw; i++) { var l = i / pw * S.xmax, v = planck(l, T), y = Math.max(-10, Y(v)); if (i > 1) c.lineTo(X(l), y); else c.moveTo(X(l), y); }
+        c.stroke(); c.setLineDash([]);
+      }
+      function niceStep(v) { var p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
+
+      update();
+    },
+    destroy: function () {}
+  });
+})();
