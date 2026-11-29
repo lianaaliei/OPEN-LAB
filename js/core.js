@@ -176,3 +176,119 @@
       add(lab);
       return { el: lab, get: function () { return inp.checked; }, set: function (v) { inp.checked = !!v; } };
     };
+
+    ui.readouts = function (list) {
+      var grid = add(el('div', 'meters')), map = {};
+      list.forEach(function (r) {
+        var m = el('div', 'meter'), v = el('span', 'meter__val'), num = document.createTextNode('—'), u = el('small', null, r.unit || '');
+        m.appendChild(el('span', 'meter__label', r.label));
+        v.appendChild(num); v.appendChild(u); m.appendChild(v); grid.appendChild(m);
+        map[r.key] = function (val, unit) {
+          num.nodeValue = typeof val === 'string' ? val : OL.fmt(val, r.decimals == null ? 2 : r.decimals);
+          if (unit != null) u.textContent = unit;
+        };
+      });
+      map.el = grid;
+      return map;
+    };
+
+    ui.transport = function (o) {
+      var bar = add(el('div', 'transport')), playing = !!o.playing;
+      var play = el('button', 'btn btn--primary'); play.type = 'button';
+      var reset = el('button', 'btn'); reset.type = 'button';
+      reset.appendChild(svgIcon(ICON_RESET)); reset.appendChild(document.createTextNode(o.resetLabel || 'Reset'));
+      function paint() {
+        play.textContent = '';
+        play.appendChild(svgIcon(playing ? ICON_PAUSE : ICON_PLAY));
+        play.appendChild(document.createTextNode(playing ? 'Pause' : (o.playLabel || 'Play')));
+        play.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      }
+      play.addEventListener('click', function () {
+        playing = !playing; paint();
+        if (playing) { if (o.onPlay) o.onPlay(); } else if (o.onPause) o.onPause();
+      });
+      reset.addEventListener('click', function () { if (o.onReset) o.onReset(); });
+      bar.appendChild(play); bar.appendChild(reset); paint();
+      return { el: bar, setPlaying: function (b) { playing = !!b; paint(); }, isPlaying: function () { return playing; } };
+    };
+
+    ui.canvas = function (onResize, parent) {
+      var host = parent || stage, cv = el('canvas', 'ol-canvas'), o = { cv: cv, ctx: cv.getContext('2d'), w: 1, h: 1, dpr: 1 };
+      host.appendChild(cv);
+      function fit(silent) {
+        var r = host.getBoundingClientRect(), d = OL.dpr();
+        o.w = Math.max(1, r.width); o.h = Math.max(1, r.height); o.dpr = d;
+        cv.width = Math.round(o.w * d); cv.height = Math.round(o.h * d);
+        o.ctx.setTransform(d, 0, 0, d, 0, 0);
+        if (onResize && silent !== true) onResize(o.w, o.h);
+      }
+      var ro = window.ResizeObserver ? new ResizeObserver(function () { fit(); }) : null;
+      if (ro) ro.observe(host); else window.addEventListener('resize', fit);
+      ui.onDestroy(function () { if (ro) ro.disconnect(); else window.removeEventListener('resize', fit); });
+      // size now, but let the caller finish assigning before its draw callback runs
+      fit(true);
+      if (!ro && onResize) setTimeout(function () { onResize(o.w, o.h); }, 0);
+      o.fit = fit;
+      return o;
+    };
+
+    ui.loop = function (fn) {
+      var last = 0, id = 0, alive = true;
+      function tick(t) {
+        if (!alive) return;
+        var dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
+        last = t;
+        fn(dt, t / 1000);
+        id = requestAnimationFrame(tick);
+      }
+      id = requestAnimationFrame(tick);
+      ui.onDestroy(function () { alive = false; cancelAnimationFrame(id); });
+    };
+
+    ui.banner = function () {
+      var b = el('div', 'stage-banner'); b.hidden = true; stage.appendChild(b);
+      return { show: function (t) { b.textContent = t; b.hidden = false; }, hide: function () { b.hidden = true; } };
+    };
+    ui.hint = function (text) { var h = el('div', 'stage-hint', text); stage.appendChild(h); return h; };
+
+    /* small line grapher */
+    ui.graph = function (o) {
+      if (o.title) add(el('p', 'ctl-note', o.title));
+      var box = add(el('div', 'graph')), series = (o.series || [{ color: '#4fe0c6' }]).map(function (s) { return { color: s.color, name: s.name, pts: [] }; });
+      if (o.height) box.style.height = o.height + 'px';
+      var c = ui.canvas(draw, box);
+      function draw() {
+        var g = c.ctx, w = c.w, h = c.h, L = 38, B = 22, T = 8, R = 8;
+        g.clearRect(0, 0, w, h);
+        var xs = [], ys = [];
+        series.forEach(function (s) { s.pts.forEach(function (p) { xs.push(p[0]); ys.push(p[1]); }); });
+        var x0 = 0, x1 = Math.max(1e-9, Math.max.apply(null, xs.concat([o.xMin || 1]))),
+          y0 = Math.min.apply(null, ys.concat([0])), y1 = Math.max.apply(null, ys.concat([o.yMin || 1]));
+        if (y1 - y0 < 1e-9) y1 = y0 + 1;
+        function X(v) { return L + ((v - x0) / (x1 - x0)) * (w - L - R); }
+        function Y(v) { return h - B - ((v - y0) / (y1 - y0)) * (h - B - T); }
+        g.strokeStyle = 'rgba(147,160,196,0.18)'; g.lineWidth = 1;
+        g.font = '10px ' + 'ui-monospace, Menlo, monospace'; g.fillStyle = '#93a0c4';
+        for (var i = 0; i <= 4; i++) {
+          var yv = y0 + ((y1 - y0) * i) / 4, yy = Y(yv);
+          g.beginPath(); g.moveTo(L, yy); g.lineTo(w - R, yy); g.stroke();
+          g.textAlign = 'right'; g.fillText(niceNum(yv), L - 4, yy + 3);
+        }
+        g.textAlign = 'center';
+        for (i = 0; i <= 4; i++) { var xv = x0 + ((x1 - x0) * i) / 4; g.fillText(niceNum(xv), X(xv), h - 8); }
+        if (o.xLabel) { g.textAlign = 'right'; g.fillText(o.xLabel, w - R, h - B - 4); }
+        if (o.yLabel) { g.textAlign = 'left'; g.fillText(o.yLabel, L + 4, T + 8); }
+        series.forEach(function (s) {
+          if (s.pts.length < 2) return;
+          g.strokeStyle = s.color; g.lineWidth = 2; g.beginPath();
+          s.pts.forEach(function (p, k) { if (k) g.lineTo(X(p[0]), Y(p[1])); else g.moveTo(X(p[0]), Y(p[1])); });
+          g.stroke();
+        });
+      }
+      function niceNum(v) { var a = Math.abs(v); return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2); }
+      return {
+        add: function (i, x, y) { series[i || 0].pts.push([x, y]); },
+        clear: function () { series.forEach(function (s) { s.pts = []; }); draw(); },
+        draw: draw
+      };
+    };
