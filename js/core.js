@@ -354,3 +354,148 @@
       else if (b.h) learnBody.appendChild(el('h3', null, b.h));
       else if (b.f) learnBody.appendChild(el('div', 'formula', b.f));
       else if (b.ul) { var ul = el('ul'); b.ul.forEach(function (t) { ul.appendChild(el('li', null, t)); }); learnBody.appendChild(ul); }
+    });
+    if (o.quiz && o.quiz.length) {
+      var qz = el('div', 'quiz'), score = 0, answered = 0, sc = el('p', 'quiz__score');
+      qz.appendChild(el('h3', null, 'Quick quiz'));
+      o.quiz.forEach(function (q, qi) {
+        qz.appendChild(el('p', 'quiz__q', qi + 1 + '. ' + q.q));
+        var opts = el('div', 'quiz__opts'), why = el('p', 'quiz__why');
+        q.options.forEach(function (t, i) {
+          var b = el('button', 'quiz__opt', t); b.type = 'button';
+          b.addEventListener('click', function () {
+            var all = opts.querySelectorAll('button');
+            for (var k = 0; k < all.length; k++) all[k].disabled = true;
+            all[q.answer].classList.add('is-right');
+            if (i === q.answer) { score++; why.textContent = 'Correct. ' + (q.why || ''); }
+            else { b.classList.add('is-wrong'); why.textContent = 'Not quite. ' + (q.why || ''); }
+            answered++;
+            if (answered === o.quiz.length) {
+              sc.textContent = 'Score: ' + score + ' / ' + o.quiz.length + ' (saved to My Lab)';
+              if (current) {
+                var id = current.id, total = o.quiz.length;
+                OL.progress.update(function (p) {
+                  var prev = p.quiz[id] || { best: 0, attempts: 0 };
+                  p.quiz[id] = { best: Math.max(prev.best, score), last: score, total: total, attempts: prev.attempts + 1, at: Date.now() };
+                });
+              }
+            }
+          });
+          opts.appendChild(b);
+        });
+        qz.appendChild(opts); qz.appendChild(why);
+      });
+      qz.appendChild(sc);
+      learnBody.appendChild(qz);
+    }
+    learnBtn.hidden = false;
+  }
+
+  /* ---------- Home ---------- */
+  var ART = {
+    'Mechanics': ['M4 18c5-12 11-12 16 0', 'M4 20h16'],
+    'Electricity': ['M13 2L5 14h6l-1 8 8-12h-6z'],
+    'Magnetism': ['M6 4v8a6 6 0 0 0 12 0V4', 'M6 4h4v8a2 2 0 0 0 4 0V4h4'],
+    'Optics': ['M2 12h7', 'M9 12l13-6', 'M9 12l13 6', 'M9 5v14'],
+    'Thermodynamics': ['M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0z', 'M12 9v8'],
+    'Modern Physics': ['M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0', 'M3 12c0-3 4-5 9-5s9 2 9 5-4 5-9 5-9-2-9-5z', 'M7.5 4.2c2.5-1.5 6.5 1.5 9 6s2.5 9 0 10.5'],
+    'Waves & Sound': ['M2 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0 2 4 2 4'],
+    'Chemistry': ['M9 3h6', 'M10 3v6l-5 10a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V3', 'M7 15h10'],
+    'Astronomy': ['M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'M2 12a10 4 0 1 0 20 0a10 4 0 1 0-20 0']
+  };
+  var filter = 'All', query = '', started = false;
+
+  function allItems() {
+    var list = OL.planned.map(function (p) { return OL.experiments[p.id] ? merge(p, OL.experiments[p.id]) : p; });
+    Object.keys(OL.experiments).forEach(function (id) {
+      if (!OL.planned.some(function (p) { return p.id === id; })) list.push(OL.experiments[id]);
+    });
+    return list;
+  }
+  function merge(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
+  function sectionColor(name) { var s = OL.sections.filter(function (x) { return x.name === name; })[0]; return s ? s.color : '#4fe0c6'; }
+  OL.allItems = function () { return allItems().filter(function (it) { return !!OL.experiments[it.id]; }); };
+  OL.sectionColor = sectionColor;
+
+  function renderFilters() {
+    var f = document.getElementById('home-filters');
+    f.textContent = '';
+    ['All'].concat(OL.sections.map(function (s) { return s.name; })).forEach(function (name) {
+      var b = el('button', 'filter' + (filter === name ? ' is-active' : ''), name);
+      b.type = 'button'; b.setAttribute('aria-pressed', filter === name ? 'true' : 'false');
+      b.addEventListener('click', function () { filter = name; renderFilters(); renderHome(); });
+      f.appendChild(b);
+    });
+  }
+  function renderHome() {
+    var grid = document.getElementById('home-grid'), q = query.trim().toLowerCase(), n = 0;
+    grid.textContent = '';
+    var items = allItems().filter(function (it) {
+      if (filter !== 'All' && it.section !== filter) return false;
+      if (q && (it.title + ' ' + it.section + ' ' + (it.desc || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    items.sort(function (a, b) { return (OL.experiments[b.id] ? 1 : 0) - (OL.experiments[a.id] ? 1 : 0); });
+    var prog = OL.progress.load();
+    items.forEach(function (it) {
+      var live = !!OL.experiments[it.id], col = sectionColor(it.section), done = live && OL.progress.isComplete(prog, it.id);
+      var card = el(live ? 'a' : 'div', 'card' + (live ? '' : ' is-soon'));
+      if (live) card.href = '#/exp/' + it.id; else card.setAttribute('aria-disabled', 'true');
+      var art = el('div', 'card__art');
+      art.style.background = 'radial-gradient(circle at 50% 60%, ' + col + '33, transparent 70%)';
+      var ic = svgIcon(ART[it.section] || ART.Mechanics); ic.style.stroke = col; art.appendChild(ic);
+      card.appendChild(art);
+      card.appendChild(el('span', 'badge' + (live ? ' badge--live' : '') + (done ? ' badge--done' : ''), done ? '✓ Completed' : live ? 'Open' : 'Planned'));
+      var body = el('div', 'card__body'), meta = el('div', 'card__meta');
+      var sec = el('span', null, it.section); sec.style.color = col;
+      meta.appendChild(sec); meta.appendChild(el('span', null, '· ' + (it.level || 'All levels')));
+      body.appendChild(meta); body.appendChild(el('h3', null, it.title)); body.appendChild(el('p', null, it.desc || ''));
+      card.appendChild(body);
+      grid.appendChild(card); n++;
+    });
+    document.getElementById('home-empty').hidden = n > 0;
+  }
+
+  /* ---------- Router ---------- */
+  var views = {}, current = null, currentUI = null;
+  function show(name) {
+    ['home', 'exp', 'about', 'mylab'].forEach(function (v) { if (views[v]) views[v].hidden = v !== name; });
+    var links = document.querySelectorAll('.topnav a');
+    for (var i = 0; i < links.length; i++) links[i].classList.toggle('is-active', links[i].getAttribute('data-route') === (name === 'exp' ? 'home' : name));
+  }
+  function leaveExp() {
+    if (current) {
+      try { if (current.destroy) current.destroy(); } catch (e) { console.error(e); }
+      if (currentUI) currentUI._destroy();
+    }
+    current = currentUI = null;
+    closeDrawer();
+  }
+  function openExp(id) {
+    var def = OL.experiments[id];
+    if (!def) {
+      var p = OL.planned.filter(function (x) { return x.id === id; })[0];
+      OL.toast(p ? p.title + ' is not available yet' : 'Experiment not found');
+      location.replace('#/');
+      return;
+    }
+    show('exp');
+    var stage = document.getElementById('exp-stage'), panel = document.getElementById('exp-panel-inner');
+    stage.textContent = ''; panel.textContent = ''; learnBody.textContent = ''; learnBtn.hidden = true;
+    document.getElementById('exp-title').textContent = def.title;
+    document.getElementById('exp-meta').textContent = def.section + ' · ' + (def.level || 'All levels');
+    document.title = def.title + ' — OPEN LAB';
+    current = def;
+    OL.progress.update(function (p) { p.visited[id] = Date.now(); });
+    currentUI = makeUI(stage, panel);
+    def.init(stage, currentUI);
+  }
+  function route() {
+    var parts = (location.hash || '#/').replace(/^#\/?/, '').split('/');
+    leaveExp();
+    if (parts[0] === 'exp' && parts[1]) { openExp(parts[1]); return; }
+    document.title = 'OPEN LAB — Free Virtual Science Lab for Students';
+    if (parts[0] === 'about') show('about');
+    else if (parts[0] === 'mylab') { document.title = 'My Lab — OPEN LAB'; show('mylab'); if (OL.renderMyLab) OL.renderMyLab(); }
+    else { show('home'); renderHome(); }
+  }
