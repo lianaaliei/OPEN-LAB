@@ -100,3 +100,79 @@
     isComplete: function (p, id) { return !!(p.trials[id] && p.quiz[id]); },
     blank: blankProgress
   };
+
+  OL.register = function (def) {
+    OL.experiments[def.id] = def;
+    if (started) renderHome();
+  };
+
+  /* ---------- UI factory handed to experiments ---------- */
+  function makeUI(stage, panel) {
+    var cleanups = [], target = panel, ui = { stage: stage, panel: panel };
+    function add(n) { target.appendChild(n); return n; }
+    ui.onDestroy = function (f) { cleanups.push(f); };
+    ui._destroy = function () { cleanups.forEach(function (f) { try { f(); } catch (e) { console.error(e); } }); cleanups = []; };
+    ui.into = function (node) { target = node; return node; };
+
+    ui.group = function (title) {
+      var g = el('section', 'ctl-group');
+      if (title) g.appendChild(el('h3', 'ctl-title', title));
+      panel.appendChild(g);
+      target = g;
+      return g;
+    };
+    ui.note = function (text) { return add(el('p', 'ctl-note', text)); };
+    ui.row = function () { return add(el('div', 'ctl-row')); };
+    ui.button = function (label, onClick, cls, parent) {
+      var b = el('button', 'btn ' + (cls || ''), label);
+      b.type = 'button';
+      b.addEventListener('click', onClick);
+      (parent || target).appendChild(b);
+      return b;
+    };
+
+    ui.slider = function (o) {
+      var wrap = el('div', 'ctl'), row = el('div', 'ctl__row'), id = 'sl-' + Math.random().toString(36).slice(2, 8);
+      var lab = el('label', null, o.label); lab.htmlFor = id;
+      var out = el('span', 'ctl__val');
+      var inp = el('input'); inp.type = 'range'; inp.id = id;
+      inp.min = o.min; inp.max = o.max; inp.step = o.step || 1; inp.value = o.value;
+      row.appendChild(lab); row.appendChild(out); wrap.appendChild(row); wrap.appendChild(inp);
+      function show() {
+        var v = parseFloat(inp.value);
+        out.textContent = (o.format ? o.format(v) : OL.fmt(v, o.decimals == null ? 0 : o.decimals)) + (o.unit ? ' ' + o.unit : '');
+        inp.style.setProperty('--fill', ((v - o.min) / (o.max - o.min)) * 100 + '%');
+      }
+      inp.addEventListener('input', function () { show(); if (o.onInput) o.onInput(parseFloat(inp.value)); });
+      show();
+      add(wrap);
+      return {
+        el: wrap, input: inp,
+        get: function () { return parseFloat(inp.value); },
+        set: function (v, fire) { inp.value = v; show(); if (fire && o.onInput) o.onInput(parseFloat(inp.value)); },
+        setDisabled: function (b) { inp.disabled = b; wrap.style.opacity = b ? 0.5 : 1; }
+      };
+    };
+
+    ui.select = function (o) {
+      var wrap = el('div', 'ctl'), id = 'se-' + Math.random().toString(36).slice(2, 8);
+      var lab = el('label', 'ctl__row', o.label); lab.htmlFor = id;
+      var s = el('select'); s.id = id;
+      o.options.forEach(function (op) {
+        var opt = el('option', null, op.label); opt.value = op.value; s.appendChild(opt);
+      });
+      s.value = o.value;
+      s.addEventListener('change', function () { if (o.onChange) o.onChange(s.value); });
+      wrap.appendChild(lab); wrap.appendChild(s); add(wrap);
+      return { el: wrap, get: function () { return s.value; }, set: function (v) { s.value = v; } };
+    };
+
+    ui.toggle = function (o) {
+      var lab = el('label', 'toggle ctl'), txt = el('span', null, o.label);
+      var inp = el('input'); inp.type = 'checkbox'; inp.checked = !!o.value;
+      var tr = el('span', 'toggle__track');
+      lab.appendChild(txt); lab.appendChild(inp); lab.appendChild(tr);
+      inp.addEventListener('change', function () { if (o.onChange) o.onChange(inp.checked); });
+      add(lab);
+      return { el: lab, get: function () { return inp.checked; }, set: function (v) { inp.checked = !!v; } };
+    };
