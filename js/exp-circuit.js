@@ -209,3 +209,97 @@
       ui.button('Parallel', presetParallel, '', pr);
       ui.button('Clear', function () { clearAll(); solve(); renderSel(); draw(); }, 'btn--danger', pr);
       ui.toggle({ label: 'Show values', value: true, onChange: function (v) { S.values = v; draw(); } });
+
+      var selGroup = ui.group('Selected part');
+      var selBody = ui.into(OL.el('div'));
+      selGroup.appendChild(selBody);
+      var selRead = null, selSlider = null;
+      function renderSel() {
+        selBody.textContent = ''; selRead = null; selSlider = null;
+        var p = S.sel;
+        if (!p) { selBody.appendChild(OL.el('p', 'ctl-note', 'Tap a part in the circuit to change its value or see its current and voltage.')); return; }
+        var t = TYPES[p.type];
+        ui.into(selBody);
+        selBody.appendChild(OL.el('p', 'ctl-note', t.label + (p.type === 'battery' ? ' (+ end is the copper cap)' : '')));
+        if (t.unit) {
+          selSlider = ui.slider({ label: t.name, min: t.min, max: t.max, step: t.step, value: p.value, decimals: t.step < 1 ? 1 : 0, unit: t.unit, onInput: function (v) { p.value = v; solve(); draw(); } });
+        }
+        if (p.type === 'switch') {
+          var sb = ui.button(p.closed ? 'Open switch' : 'Close switch', function () { p.closed = !p.closed; sb.textContent = p.closed ? 'Open switch' : 'Close switch'; solve(); draw(); }, 'btn--primary');
+          sb.style.width = '100%'; sb.style.marginBottom = '10px';
+        }
+        selRead = ui.readouts([
+          { key: 'V', label: 'Voltage', unit: 'V' },
+          { key: 'I', label: 'Current', unit: 'A', decimals: 3 },
+          { key: 'R', label: 'Resistance', unit: 'Ω' },
+          { key: 'P', label: 'Power', unit: 'W' }
+        ]);
+        var row = ui.row(); row.style.marginTop = '10px';
+        ui.button('Detach', function () { detach(p); solve(); draw(); }, 'btn--sm', row);
+        ui.button('Delete', function () { removePart(p); draw(); }, 'btn--sm btn--danger', row);
+        renderSelValues();
+      }
+      function renderSelValues() {
+        var p = S.sel; if (!p || !selRead) return;
+        var R = p.type === 'battery' ? null : resistance(p);
+        selRead.V(Math.abs(p.V));
+        selRead.I(Math.abs(p.I) < 1e-9 ? 0 : Math.abs(p.I));
+        selRead.R(R == null ? (p.type === 'switch' ? '∞' : '—') : R >= 1e6 ? '∞' : R < 0.01 ? '≈0' : OL.fmt(R, R < 10 ? 2 : 1));
+        selRead.P(Math.abs(p.V * p.I));
+      }
+
+      ui.group('Meters');
+      var meterBox = ui.into(OL.el('div', 'meters'));
+      ui.panel.lastChild.appendChild(meterBox);
+      function renderMeters() {
+        meterBox.textContent = '';
+        var ms = S.parts.filter(function (p) { return p.type === 'ammeter' || p.type === 'voltmeter'; });
+        if (!ms.length) { var n = OL.el('p', 'ctl-note', 'Add an ammeter in series or a voltmeter in parallel to measure.'); n.style.gridColumn = '1 / -1'; meterBox.appendChild(n); return; }
+        var ac = 0, vc = 0;
+        ms.forEach(function (p) {
+          var m = OL.el('div', 'meter'), am = p.type === 'ammeter';
+          m.appendChild(OL.el('span', 'meter__label', am ? 'Ammeter ' + ++ac : 'Voltmeter ' + ++vc));
+          var v = OL.el('span', 'meter__val', meterText(p)); m.appendChild(v); meterBox.appendChild(m);
+        });
+      }
+      function meterText(p) { return p.type === 'ammeter' ? OL.fmt(Math.abs(p.I), 3) + ' A' : OL.fmt(Math.abs(p.V), 2) + ' V'; }
+
+      ui.group('Results');
+      ui.note('Select a resistor or bulb, then Record to collect V and I for Ohm’s law.');
+      ui.table({
+        filename: 'circuit-results',
+        columns: [
+          { key: 'part', label: 'Part' },
+          { key: 'V', label: 'V', unit: 'V' },
+          { key: 'I', label: 'I', unit: 'A', decimals: 3 },
+          { key: 'R', label: 'R', unit: 'Ω', decimals: 1 },
+          { key: 'P', label: 'P', unit: 'W' }
+        ],
+        record: function () {
+          var p = S.sel;
+          if (!p) { OL.toast('Tap a part to select it first'); return null; }
+          var R = p.type === 'battery' ? null : resistance(p);
+          return { part: TYPES[p.type].label, V: Math.abs(p.V), I: Math.abs(p.I), R: R == null || R >= 1e6 ? '∞' : R, P: Math.abs(p.V * p.I) };
+        }
+      });
+
+      ui.learn({
+        title: 'Ohm’s law and circuits',
+        theory: [
+          'Electric current is a flow of charge. A battery pushes charge around a closed loop; the push is its voltage, measured in volts (V). Anything in the loop that resists the flow has resistance, in ohms (Ω).',
+          { h: 'Ohm’s law' },
+          { f: 'V = I · R' },
+          'For a fixed resistor, doubling the voltage doubles the current. Doubling the resistance halves it.',
+          { h: 'Power' },
+          { f: 'P = V · I = I² · R' },
+          'A bulb glows brighter when more power is delivered to it.',
+          { h: 'Series and parallel' },
+          { f: 'Series: R = R₁ + R₂    Parallel: 1/R = 1/R₁ + 1/R₂' },
+          { ul: ['In series the same current flows through every part, and the voltages add up to the battery voltage.', 'In parallel every branch gets the full voltage, and the branch currents add up.', 'An ammeter goes in series and has almost no resistance. A voltmeter goes in parallel and has a huge resistance.', 'In this kit electrons (blue dots) move opposite to conventional current, from − to +.'] }
+        ],
+        quiz: [
+          { q: 'A 10 Ω resistor is connected to a 5 V battery. What current flows?', options: ['50 A', '2 A', '0.5 A', '0.05 A'], answer: 2, why: 'I = V / R = 5 / 10 = 0.5 A.' },
+          { q: 'Two identical bulbs are in series with a battery. Compared with one bulb alone, each bulb is…', options: ['Brighter', 'Dimmer', 'The same', 'Off'], answer: 1, why: 'Total resistance doubles, so current halves and each bulb gets a quarter of the power.' },
+          { q: 'How should a voltmeter be connected to measure the voltage across a bulb?', options: ['In series with the bulb', 'In parallel with the bulb', 'Across the battery only', 'Instead of the bulb'], answer: 1, why: 'A voltmeter compares two points, so it goes across (in parallel with) the part.' }
+        ]
+      });
