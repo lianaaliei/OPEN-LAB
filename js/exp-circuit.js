@@ -122,3 +122,90 @@
           if (R != null) stamp(idx[p.n1], idx[p.n2], 1 / R);
         });
         srcs.forEach(function (p, k) {
+          var r = nN + k, a = idx[p.n1], c = idx[p.n2]; // n1 = −, n2 = +
+          if (c >= 0) { A[c][r] -= 1; A[r][c] += 1; }
+          if (a >= 0) { A[a][r] += 1; A[r][a] -= 1; }
+          A[r][r] += R_INT;
+          b[r] = p.value;
+        });
+        var x = gauss(A, b);
+        if (!x) { renderMeters(); return; }
+        function v(id) { var j = idx[id]; return j >= 0 ? x[j] : 0; }
+        S.parts.forEach(function (p) {
+          p.V = v(p.n2) - v(p.n1);
+          var R = resistance(p);
+          if (R != null) p.I = (v(p.n1) - v(p.n2)) / R; // conventional current n1 → n2
+        });
+        srcs.forEach(function (p, k) {
+          p.I = x[nN + k]; // delivered current flows − → + (n1 → n2) inside the cell
+          if (Math.abs(x[nN + k]) > SHORT_A) S.short = true;
+        });
+        if (S.short) banner.show('⚠ Short circuit! The battery is driving a huge current. Add a resistor or bulb.');
+        else banner.hide();
+        renderMeters();
+        if (S.sel) renderSelValues();
+      }
+      function resistance(p) {
+        switch (p.type) {
+          case 'wire': case 'ammeter': return R_WIRE;
+          case 'resistor': case 'bulb': return Math.max(0.01, p.value);
+          case 'switch': return p.closed ? R_WIRE : null;
+          case 'voltmeter': return R_VM;
+          default: return null;
+        }
+      }
+
+      /* ---------- presets ---------- */
+      function frame() {
+        var w = cv.w, h = cv.h, s = Math.max(90, Math.min(w * 0.36, h * 0.34, 200));
+        return { cx: w / 2, cy: h / 2 - 10, s: s };
+      }
+      function clearAll() { S.nodes = {}; S.parts = []; S.sel = null; }
+      function chain(points, types) {
+        // points: closed loop corners; types: one per segment
+        var ids = points.map(function (q) { return node(q[0], q[1]); });
+        types.forEach(function (t, i) {
+          var tt = typeof t === 'string' ? { type: t } : t;
+          var p = { id: 'p' + S.pid++, type: tt.type, n1: ids[i], n2: ids[(i + 1) % ids.length], value: tt.value != null ? tt.value : TYPES[tt.type].value, closed: true, I: 0, V: 0, phase: 0 };
+          S.parts.push(p);
+        });
+        return ids;
+      }
+      function presetSeries() {
+        clearAll();
+        var f = frame(), x0 = f.cx - f.s, x1 = f.cx + f.s, y0 = f.cy - f.s * 0.6, y1 = f.cy + f.s * 0.6, xm = f.cx;
+        chain([[x0, y1], [x0, y0], [xm, y0], [x1, y0], [x1, y1], [xm, y1]],
+          [{ type: 'battery', value: 9 }, 'bulb', 'bulb', 'ammeter', 'switch', 'wire']);
+        solve(); renderSel(); draw();
+      }
+      function presetParallel() {
+        clearAll();
+        var f = frame(), x0 = f.cx - f.s, x1 = f.cx + f.s, xm = f.cx, y0 = f.cy - f.s * 0.6, y1 = f.cy + f.s * 0.6;
+        var a = node(x0, y1), b = node(x0, y0), c = node(xm, y0), d = node(xm, y1), e = node(x1, y0), g = node(x1, y1);
+        function P(t, n1, n2, v) { S.parts.push({ id: 'p' + S.pid++, type: t, n1: n1, n2: n2, value: v != null ? v : TYPES[t].value, closed: true, I: 0, V: 0, phase: 0 }); }
+        P('battery', a, b, 9); P('ammeter', b, c); P('bulb', c, d); P('wire', c, e); P('bulb', e, g); P('wire', g, d); P('wire', d, a);
+        var vt = node(xm + f.s * 0.42, f.cy - f.s * 0.6 + 26), vb = node(xm + f.s * 0.42, f.cy + f.s * 0.6 - 26);
+        S.parts.push({ id: 'p' + S.pid++, type: 'voltmeter', n1: vb, n2: vt, value: 0, closed: true, I: 0, V: 0, phase: 0 });
+        // connect voltmeter across the right bulb with two short wires
+        P('wire', e, vt); P('wire', vb, g);
+        solve(); renderSel(); draw();
+      }
+
+      /* ---------- controls ---------- */
+      ui.group('Toolbox');
+      var tb = ui.into(OL.el('div', 'ctl-grid'));
+      ui.panel.lastChild.appendChild(tb);
+      Object.keys(TYPES).forEach(function (t) {
+        ui.button('+ ' + TYPES[t].label, function () {
+          var f = frame(), n = S.parts.length % 6, L = TYPES[t].len;
+          var x = f.cx - L / 2 + (n - 2.5) * 14, y = f.cy - f.s * 0.25 + (n - 2.5) * 16;
+          S.sel = addPart(t, x, y, x + L, y);
+          solve(); renderSel(); draw();
+        }, 'btn--sm', tb);
+      });
+      ui.group('Presets');
+      var pr = ui.row();
+      ui.button('Series', presetSeries, '', pr);
+      ui.button('Parallel', presetParallel, '', pr);
+      ui.button('Clear', function () { clearAll(); solve(); renderSel(); draw(); }, 'btn--danger', pr);
+      ui.toggle({ label: 'Show values', value: true, onChange: function (v) { S.values = v; draw(); } });
