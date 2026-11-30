@@ -303,3 +303,70 @@
           { q: 'How should a voltmeter be connected to measure the voltage across a bulb?', options: ['In series with the bulb', 'In parallel with the bulb', 'Across the battery only', 'Instead of the bulb'], answer: 1, why: 'A voltmeter compares two points, so it goes across (in parallel with) the part.' }
         ]
       });
+
+      /* ---------- interaction ---------- */
+      function pos(e) { var r = cv.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      function segDist(px, py, a, b) {
+        var dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+        var t = OL.clamp(((px - a.x) * dx + (py - a.y) * dy) / l2, 0, 1);
+        return Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy));
+      }
+      function hit(q) {
+        var touch = 16, best = null, bd = touch;
+        Object.keys(S.nodes).forEach(function (k) { var n = S.nodes[k], d = Math.hypot(q.x - n.x, q.y - n.y); if (d < bd) { bd = d; best = { kind: 'node', id: k }; } });
+        if (best) return best;
+        for (var i = S.parts.length - 1; i >= 0; i--) {
+          var p = S.parts[i], a = S.nodes[p.n1], b = S.nodes[p.n2];
+          var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          if (segDist(q.x, q.y, a, b) < (p.type === 'wire' ? 12 : 18) || (p.type !== 'wire' && Math.hypot(q.x - mx, q.y - my) < 30)) return { kind: 'part', part: p };
+        }
+        return null;
+      }
+      cv.cv.addEventListener('pointerdown', function (e) {
+        var q = pos(e), h = hit(q);
+        if (!h) { S.sel = null; renderSel(); draw(); return; }
+        cv.cv.setPointerCapture(e.pointerId);
+        var moved = h.kind === 'node' ? [h.id] : [h.part.n1, h.part.n2];
+        S.drag = { h: h, start: q, last: q, moved: moved, dist: 0 };
+      });
+      cv.cv.addEventListener('pointermove', function (e) {
+        var d = S.drag; if (!d) return;
+        var q = pos(e), dx = q.x - d.last.x, dy = q.y - d.last.y;
+        d.dist += Math.abs(dx) + Math.abs(dy); d.last = q;
+        if (d.dist < 4) return;
+        d.moved.forEach(function (id) { var n = S.nodes[id]; n.x = OL.clamp(n.x + dx, 8, cv.w - 8); n.y = OL.clamp(n.y + dy, 8, cv.h - 8); });
+        draw();
+      });
+      function end() {
+        var d = S.drag; if (!d) return;
+        S.drag = null;
+        if (d.dist < 4) {
+          var p = d.h.kind === 'part' ? d.h.part : S.parts.filter(function (x) { return x.n1 === d.h.id || x.n2 === d.h.id; }).pop();
+          if (p && p.type === 'switch' && d.h.kind === 'part' && S.sel === p) { p.closed = !p.closed; solve(); }
+          S.sel = p || null; renderSel();
+        } else {
+          d.moved.forEach(function (id) { tryMerge(id); });
+          solve();
+        }
+        draw();
+      }
+      cv.cv.addEventListener('pointerup', end);
+      cv.cv.addEventListener('pointercancel', end);
+      function clampAll() {
+        Object.keys(S.nodes).forEach(function (k) { var n = S.nodes[k]; n.x = OL.clamp(n.x, 8, Math.max(8, cv.w - 8)); n.y = OL.clamp(n.y, 8, Math.max(8, cv.h - 8)); });
+      }
+      document.addEventListener('keydown', onKey);
+      ui.onDestroy(function () { document.removeEventListener('keydown', onKey); });
+      function onKey(e) {
+        if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { removePart(S.sel); draw(); }
+      }
+
+      /* ---------- drawing ---------- */
+      function draw() {
+        var g = cv.ctx, w = cv.w, h = cv.h;
+        g.clearRect(0, 0, w, h);
+        g.fillStyle = '#0a0f1f'; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(147,160,196,0.13)';
+        for (var x = 12; x < w; x += 24) for (var y = 12; y < h; y += 24) g.fillRect(x, y, 1.5, 1.5);
+        S.parts.forEach(function (p) { if (p.type === 'wire') drawPart(g, p); });
+        S.parts.forEach(function (p) { if (p.type !== 'wire') drawPart(g, p); });
