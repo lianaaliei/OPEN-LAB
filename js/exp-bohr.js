@@ -134,3 +134,93 @@
         S.trans.forEach(function (t) { t.age += dt; });
         draw();
       });
+
+      /* drawing */
+      function draw() {
+        var c = cv.ctx, L = Lay();
+        c.fillStyle = '#070b18'; c.fillRect(0, 0, L.w, L.h);
+        drawAtom(c, L); if (L.dw > 0) drawLevels(c, L); drawSpectrum(c, L);
+      }
+      function drawAtom(c, L) {
+        for (var n = 1; n <= NMAX; n++) {
+          c.strokeStyle = n === S.n && S.ion <= 0 ? 'rgba(79,224,198,0.6)' : 'rgba(147,160,196,0.22)'; c.lineWidth = 1;
+          c.beginPath(); c.arc(L.ax, L.ay, rad(L, n), 0, 7); c.stroke();
+          c.fillStyle = '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'left'; c.fillText('n=' + n, L.ax + rad(L, n) * 0.707 + 3, L.ay - rad(L, n) * 0.707);
+        }
+        var g = c.createRadialGradient(L.ax, L.ay, 0, L.ax, L.ay, 9); g.addColorStop(0, '#ff9d8a'); g.addColorStop(1, '#c2364a');
+        c.fillStyle = g; c.beginPath(); c.arc(L.ax, L.ay, 7, 0, 7); c.fill();
+        if (S.ion <= 0) {
+          var rr = L.rmax * (0.1 + 0.9 * (Math.pow(S.r, 1.5) - 1) / (Math.pow(NMAX, 1.5) - 1)), ex = L.ax + Math.cos(S.ang) * rr, ey = L.ay + Math.sin(S.ang) * rr;
+          c.fillStyle = 'rgba(91,155,255,0.3)'; c.beginPath(); c.arc(ex, ey, 9, 0, 7); c.fill();
+          c.fillStyle = '#5b9bff'; c.beginPath(); c.arc(ex, ey, 5, 0, 7); c.fill();
+        } else {
+          var d = (1.5 - S.ion) * L.rmax * 1.2; c.fillStyle = '#5b9bff'; c.beginPath(); c.arc(L.ax + d, L.ay - d * 0.6, 5, 0, 7); c.fill();
+          c.fillStyle = '#ffb547'; c.font = '600 13px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('Ionized!', L.ax, L.ay + L.rmax + 18);
+        }
+        c.fillStyle = '#3a4466'; c.fillRect(0, L.ay - 14, 20, 28); c.fillStyle = S.mode === 'white' ? '#fff' : col(S.lam); c.fillRect(16, L.ay - 5, 6, 10);
+        S.ph.forEach(function (p) {
+          var sp = Math.hypot(p.vx, p.vy), ux = p.vx / sp, uy = p.vy / sp, len = 22, wv = 3 + Math.min(6, p.lam / 150);
+          c.strokeStyle = col(p.lam); c.lineWidth = 2; c.beginPath();
+          for (var i = 0; i <= len; i += 2) { var o = Math.sin(i / wv * 2) * 4, x = p.x - ux * i - uy * o, y = p.y - uy * i + ux * o; if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+          c.stroke();
+        });
+        c.fillStyle = 'rgba(230,236,255,0.75)'; c.font = '12px ui-monospace, Menlo, monospace'; c.textAlign = 'left';
+        c.fillText(S.mode === 'white' ? 'White light' : 'λ = ' + S.lam.toFixed(1) + ' nm  E = ' + (HC / S.lam).toFixed(2) + ' eV', 10, 20);
+        c.fillStyle = '#93a0c4'; c.font = '10px system-ui, sans-serif'; c.fillText('Orbits not to scale (real radius ∝ n²)', 10, L.top - 8);
+      }
+      function drawLevels(c, L) {
+        var x0 = L.dx + 54, x1 = L.dx + L.dw - 14, y0 = 28, y1 = L.top - 18;
+        function Y(e) { return y0 + (e / -14.2) * (y1 - y0); }
+        c.strokeStyle = 'rgba(147,160,196,0.25)'; c.beginPath(); c.moveTo(L.dx + 4, 6); c.lineTo(L.dx + 4, L.top - 6); c.stroke();
+        c.fillStyle = '#93a0c4'; c.font = '11px system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('Energy levels  Eₙ = −13.6 / n² eV', L.dx + 14, 16);
+        c.setLineDash([4, 4]); c.strokeStyle = 'rgba(255,181,71,0.5)'; c.beginPath(); c.moveTo(x0, Y(0)); c.lineTo(x1, Y(0)); c.stroke(); c.setLineDash([]);
+        for (var n = 1; n <= NMAX; n++) {
+          var y = Y(En(n)), on = n === S.n && S.ion <= 0;
+          c.strokeStyle = on ? '#4fe0c6' : 'rgba(230,236,255,0.55)'; c.lineWidth = on ? 3 : 1.5; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
+          c.fillStyle = on ? '#4fe0c6' : '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'right';
+          if (n <= 3 || n === NMAX) c.fillText('n=' + n + ' ' + En(n).toFixed(2), x0 - 4, y + 3);
+        }
+        c.textAlign = 'right'; c.fillStyle = '#ffb547'; c.fillText('0 eV', x0 - 4, Y(0) - 3);
+        var span = x1 - x0;
+        S.trans.forEach(function (t) {
+          var a = Math.max(0, 1 - t.age / 6); if (a <= 0) return;
+          var lo = Math.min(t.a, t.b), x = x0 + span * (lo === 1 ? 0.15 : lo === 2 ? 0.45 : lo === 3 ? 0.72 : 0.9) + ((t.a + t.b) % 4) * 6;
+          var ya = Y(En(t.a)), yb = Y(En(t.b)), dir = yb > ya ? 1 : -1;
+          c.strokeStyle = col(t.lam, a); c.fillStyle = col(t.lam, a); c.lineWidth = 2; c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yb - dir * 6); c.stroke();
+          c.beginPath(); c.moveTo(x, yb); c.lineTo(x - 4, yb - dir * 7); c.lineTo(x + 4, yb - dir * 7); c.fill();
+        });
+        c.fillStyle = '#93a0c4'; c.font = '10px system-ui, sans-serif'; c.textAlign = 'center';
+        ['Lyman', 'Balmer', 'Paschen'].forEach(function (s, i) { c.fillText(s, x0 + span * [0.15, 0.45, 0.72][i], L.top - 4); });
+      }
+      function drawSpectrum(c, L) {
+        var x0 = 14, x1 = L.w - 14, y = L.top + 22, rh = Math.max(18, (L.sh - 46) / 2);
+        function X(l) { return x0 + (Math.log(l / LMIN) / Math.log(LMAX / LMIN)) * (x1 - x0); }
+        c.fillStyle = '#0f1630'; c.fillRect(0, L.top, L.w, L.sh);
+        c.font = '10px system-ui, sans-serif'; c.textAlign = 'center';
+        [['Lyman (UV)', 91, 122], ['Balmer', 365, 656], ['Paschen (IR)', 820, 1875]].forEach(function (s) {
+          var a = X(s[1]), b = X(s[2]); c.strokeStyle = '#93a0c4'; c.lineWidth = 1; c.beginPath(); c.moveTo(a, y - 6); c.lineTo(a, y - 10); c.lineTo(b, y - 10); c.lineTo(b, y - 6); c.stroke();
+          c.fillStyle = '#93a0c4'; c.fillText(s[0], (a + b) / 2, y - 13);
+        });
+        c.fillStyle = '#000'; c.fillRect(x0, y, x1 - x0, rh);
+        for (var px = Math.floor(X(380)); px < X(750); px++) {
+          var l = LMIN * Math.pow(LMAX / LMIN, (px - x0) / (x1 - x0));
+          c.fillStyle = col(l); c.fillRect(px, y + rh + 2, 1, rh);
+        }
+        c.fillStyle = 'rgba(185,139,255,0.25)'; c.fillRect(x0, y + rh + 2, X(380) - x0, rh);
+        c.fillStyle = 'rgba(255,107,107,0.2)'; c.fillRect(X(750), y + rh + 2, x1 - X(750), rh);
+        LINES.forEach(function (ln) {
+          var k = ln.lam.toFixed(1), x = X(ln.lam), ne = S.emit[k] || 0, na = S.abs[k] || 0;
+          if (ne) { c.fillStyle = col(ln.lam, Math.min(1, 0.35 + ne * 0.15)); c.fillRect(x - 1, y, 2.5, rh); }
+          if (na) { c.fillStyle = 'rgba(0,0,0,' + Math.min(0.95, 0.5 + na * 0.1) + ')'; c.fillRect(x - 1, y + rh + 2, 2.5, rh); }
+        });
+        c.fillStyle = '#93a0c4'; c.textAlign = 'left'; c.font = '10px ui-monospace, Menlo, monospace';
+        c.fillText('Emission', x0 + 4, y + 12); c.fillText('Absorption', x0 + 4, y + rh + 14);
+        c.textAlign = 'center';
+        [100, 200, 400, 700, 1000, 2000].forEach(function (l) { c.fillText(l + (l === 2000 ? ' nm' : ''), Math.min(x1 - 16, X(l)), y + 2 * rh + 14); });
+      }
+
+      info(); draw();
+    },
+    destroy: function () {}
+  });
+})();
