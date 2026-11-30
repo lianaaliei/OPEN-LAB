@@ -43,3 +43,94 @@
       ui.toggle({ label: 'Continuous beam', value: false, onChange: function (v) { S.beam = v; } });
       ui.slider({ label: 'Beam rate', min: 1, max: 15, step: 1, value: S.rate, unit: '/s', onInput: function (v) { S.rate = v; } });
       ui.note('Animation is about 100 million times slower than reality. In white light, resonant photons are boosted so you do not wait forever.');
+
+      ui.group('Atom');
+      var R = ui.readouts([
+        { key: 'ep', label: 'Photon energy', unit: 'eV', decimals: 3 }, { key: 'n', label: 'Electron level', unit: '', decimals: 0 },
+        { key: 'en', label: 'Level energy', unit: 'eV', decimals: 3 }, { key: 'need', label: 'To ionize', unit: 'eV', decimals: 3 },
+        { key: 'last', label: 'Last jump', unit: '' }, { key: 'lam', label: 'Last line', unit: 'nm', decimals: 1 }
+      ]);
+
+      ui.group('Results');
+      ui.table({
+        filename: 'bohr-spectra-results',
+        columns: [{ key: 'kind', label: 'Event' }, { key: 'from', label: 'From n' }, { key: 'to', label: 'To n' }, { key: 'lam', label: 'λ', unit: 'nm', decimals: 1 }, { key: 'de', label: 'ΔE', unit: 'eV', decimals: 3 }, { key: 'ser', label: 'Series' }],
+        record: function () {
+          if (!S.last) { OL.toast('Wait for the electron to jump first'); return null; }
+          var L = S.last; return { kind: L.up ? 'Absorbed' : 'Emitted', from: L.a, to: L.b, lam: L.lam, de: HC / L.lam, ser: SERIES[Math.min(L.a, L.b)] || '—' };
+        }
+      });
+
+      ui.learn({
+        title: 'The Bohr model of hydrogen',
+        theory: [
+          'In 1913 Niels Bohr proposed that the electron in hydrogen can only sit in certain orbits, each with a fixed energy. It cannot be in between.',
+          { f: 'Eₙ = −13.6 eV / n²     (n = 1, 2, 3 …)' },
+          'To jump up, the electron must absorb a photon whose energy exactly matches the gap. When it falls back down it emits a photon with exactly that energy.',
+          { f: 'E_photon = hc / λ = Eₕᵢ − Eₗₒ     (hc ≈ 1240 eV·nm)' },
+          { h: 'Spectral series' },
+          { ul: ['Lyman: falls to n = 1, ultraviolet (91–122 nm).', 'Balmer: falls to n = 2, visible (365–656 nm). Hα at 656 nm gives nebulae their red glow.', 'Paschen: falls to n = 3, infrared (820–1875 nm).'] },
+          'A photon with more energy than 13.6/n² eV knocks the electron out completely: the atom is ionized. Every element has its own set of lines, which is how astronomers know what stars are made of.'
+        ],
+        quiz: [
+          { q: 'An electron falls from n = 3 to n = 2. What energy photon is emitted?', options: ['1.89 eV', '3.40 eV', '12.09 eV', '13.6 eV'], answer: 0, why: '−1.51 − (−3.40) = 1.89 eV, the red Hα line at 656 nm.' },
+          { q: 'A 656 nm photon hits a hydrogen atom in its ground state (n = 1). What happens?', options: ['Electron jumps to n = 3', 'Nothing: the energy matches no jump from n = 1', 'The atom is ionized', 'Electron jumps to n = 2'], answer: 1, why: '656 nm is the 2↔3 gap. From n = 1 the smallest jump needs 10.2 eV (121.6 nm).' },
+          { q: 'Which series lies in the visible part of the spectrum?', options: ['Lyman', 'Balmer', 'Paschen', 'None'], answer: 1, why: 'Balmer lines end on n = 2 and fall between 365 and 656 nm.' }
+        ]
+      });
+
+      function reset() { S.n = 1; S.r = 1; S.ion = 0; S.life = 0; S.ph = []; S.trans = []; S.emit = {}; S.abs = {}; S.last = null; info(); draw(); }
+      function info() {
+        R.ep(HC / S.lam); R.n(S.ion > 0 ? 'free' : S.n); R.en(S.ion > 0 ? 0 : En(S.n)); R.need(S.ion > 0 ? 0 : -En(S.n));
+        if (S.last) { R.last(S.last.a + ' → ' + S.last.b); R.lam(S.last.lam); }
+      }
+      function pickWhite() {
+        if (S.ion <= 0 && Math.random() < 0.3) { var up = LINES.filter(function (l) { return l.lo === S.n; }); if (up.length) return up[Math.floor(Math.random() * up.length)].lam; }
+        return Math.exp(Math.log(90) + Math.random() * (Math.log(1900) - Math.log(90)));
+      }
+      function Lay() {
+        var w = cv.w, h = cv.h, sh = Math.max(90, h * 0.26), aw = w > 640 ? w * 0.58 : w, top = h - sh;
+        var dx = w > 640 ? aw : 0, dw = w > 640 ? w - aw : 0;
+        return { w: w, h: h, aw: aw, ax: aw * 0.56, ay: top * 0.5, rmax: Math.min(aw * 0.36, top * 0.42), top: top, sh: sh, dx: dx, dw: dw };
+      }
+      function rad(L, n) { return L.rmax * (0.1 + 0.9 * (Math.pow(n, 1.5) - 1) / (Math.pow(NMAX, 1.5) - 1)); }
+      function fire(lam) {
+        var L = Lay(); S.ph.push({ x: 8, y: L.ay + (Math.random() - 0.5) * 10, vx: 320, vy: 0, lam: lam || (S.mode === 'white' ? pickWhite() : S.lam), test: false, emit: false });
+      }
+      function jump(a, b, lam) {
+        S.last = { a: a, b: b, lam: lam, up: b > a }; S.trans.push({ a: a, b: b, lam: lam, age: 0 }); if (S.trans.length > 10) S.trans.shift();
+        var k = lam.toFixed(1); if (b > a) S.abs[k] = (S.abs[k] || 0) + 1; else S.emit[k] = (S.emit[k] || 0) + 1;
+        info();
+      }
+      function interact(p) {
+        if (S.ion > 0) return false;
+        var e = HC / p.lam;
+        if (e > -En(S.n)) { S.ion = 1.5; S.last = { a: S.n, b: '∞', lam: p.lam, up: true }; info(); return true; }
+        for (var m = S.n + 1; m <= NMAX; m++) {
+          var de = En(m) - En(S.n);
+          if (Math.abs(e - de) / de < TOL) { var a = S.n; S.n = m; S.life = 0.6 + Math.random() * 1.2; jump(a, m, p.lam); return true; }
+        }
+        return false;
+      }
+      function emitDown() {
+        var a = S.n, b = 1 + Math.floor(Math.random() * (a - 1)), lam = lamOf(a, b), L = Lay(), th = Math.random() * Math.PI * 2, r = rad(L, a);
+        S.n = b; S.life = b > 1 ? 0.5 + Math.random() * 1.2 : 0;
+        S.ph.push({ x: L.ax + Math.cos(S.ang) * r, y: L.ay + Math.sin(S.ang) * r, vx: Math.cos(th) * 260, vy: Math.sin(th) * 260, lam: lam, test: true, emit: true });
+        jump(a, b, lam);
+      }
+
+      ui.loop(function (dt) {
+        var L = Lay();
+        S.r += (S.n - S.r) * Math.min(1, dt * 10);
+        S.ang += dt * 3.2 / Math.pow(S.r, 1.2);
+        if (S.beam) { S.acc += dt * S.rate; while (S.acc >= 1) { S.acc -= 1; fire(); } }
+        if (S.ion > 0) { S.ion -= dt; if (S.ion <= 0) { S.n = NMAX; S.r = NMAX; S.life = 0.4; info(); } }
+        else if (S.n > 1) { S.life -= dt; if (S.life <= 0) emitDown(); }
+        S.ph = S.ph.filter(function (p) {
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          if (!p.test && p.x >= L.ax - rad(L, S.n)) { p.test = true; if (interact(p)) return false; }
+          return p.x > -20 && p.x < L.aw + 20 && p.y > -20 && p.y < L.top;
+        });
+        S.trans.forEach(function (t) { t.age += dt; });
+        draw();
+      });
