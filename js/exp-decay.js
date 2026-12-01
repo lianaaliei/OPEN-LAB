@@ -142,3 +142,85 @@
         R.t(fmtT(S.t), i.unit); R.n(n); R.d(N0() - n); R.e(expected(S.t));
         R.hl(S.measHL == null ? '—' : fmtT(S.measHL), i.unit); R.p((1 - Math.pow(0.5, S.perStep)) * 100);
       }
+
+      ui.loop(function (d) {
+        if (S.running) {
+          S.acc += d * S.rate;
+          while (S.acc >= 1 && S.running) { stepOnce(); S.acc -= 1; }
+        }
+        for (var k = 0; k < S.flash.length; k++) if (S.flash[k] > 0) S.flash[k] = Math.max(0, S.flash[k] - d * 2.5);
+        draw();
+      });
+
+      /* Drawing */
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h;
+        c.fillStyle = '#0b1020'; c.fillRect(0, 0, w, h);
+        if (!S.nuc.length) return;
+        var wide = w > h * 1.25, pad = 16, gs, gx, gy, box;
+        if (wide) { gs = Math.min(h - 2 * pad - 30, w * 0.45); gx = pad; gy = (h - gs) / 2 + 10; box = { x: gx + gs + 28, y: pad + 10, w: w - gx - gs - 28 - pad, h: h - 2 * pad - 10 }; }
+        else { gs = Math.min(w - 2 * pad, h * 0.5); gx = (w - gs) / 2; gy = pad + 22; box = { x: pad, y: gy + gs + 16, w: w - 2 * pad, h: h - gy - gs - 16 - pad }; }
+        drawGrid(c, gx, gy, gs);
+        if (box.h > 60 && box.w > 120) drawGraph(c, box);
+      }
+      function drawGrid(c, gx, gy, gs) {
+        var n = S.side, cell = gs / n, r = cell * 0.36, i = I();
+        c.fillStyle = '#93a0c4'; c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'left';
+        c.fillText(i.sym + ' (' + i.mode + ') → ' + i.daughter, gx, gy - 8);
+        for (var k = 0; k < S.nuc.length; k++) {
+          var x = gx + (k % n + 0.5) * cell, y = gy + (Math.floor(k / n) + 0.5) * cell;
+          if (S.flash[k] > 0) {
+            c.fillStyle = 'rgba(255,240,180,' + S.flash[k] * 0.8 + ')';
+            c.beginPath(); c.arc(x, y, r * (1 + 1.6 * (1 - S.flash[k])), 0, 7); c.fill();
+          }
+          c.fillStyle = S.nuc[k] ? '#3a4366' : i.col;
+          c.beginPath(); c.arc(x, y, S.nuc[k] ? r * 0.7 : r, 0, 7); c.fill();
+        }
+        c.fillStyle = i.col; c.beginPath(); c.arc(gx + 6, gy + gs + 16, 5, 0, 7); c.fill();
+        c.fillStyle = '#93a0c4'; c.font = '11px system-ui, sans-serif'; c.fillText(i.sym + ' (parent)', gx + 16, gy + gs + 20);
+        c.fillStyle = '#3a4366'; c.beginPath(); c.arc(gx + 120, gy + gs + 16, 4, 0, 7); c.fill();
+        c.fillStyle = '#93a0c4'; c.fillText(i.daughter + ' (daughter)', gx + 130, gy + gs + 20);
+      }
+      function drawGraph(c, b) {
+        var i = I(), L = 48, B = 26, n0 = N0(), tMax = Math.max(5 * i.hl, S.t * 1.05);
+        var x0 = b.x + L, y0 = b.y + b.h - B, gw = b.w - L - 6, gh = b.h - B - 8;
+        function X(t) { return x0 + t / tMax * gw; }
+        function Y(n) { return y0 - n / n0 * gh; }
+        c.fillStyle = '#070b17'; c.fillRect(b.x, b.y, b.w, b.h);
+        c.strokeStyle = 'rgba(147,160,196,0.3)'; c.lineWidth = 1; c.strokeRect(x0, y0 - gh, gw, gh);
+        c.font = '10px ui-monospace, Menlo, monospace'; c.fillStyle = '#93a0c4';
+        // half-life markers
+        c.setLineDash([2, 4]);
+        for (var k = 1; k * i.hl <= tMax; k++) {
+          var xx = X(k * i.hl), yy = Y(n0 / Math.pow(2, k));
+          c.strokeStyle = 'rgba(255,216,77,0.35)';
+          c.beginPath(); c.moveTo(xx, y0); c.lineTo(xx, yy); c.lineTo(x0, yy); c.stroke();
+          c.textAlign = 'center'; c.fillText(k + 'T½', xx, y0 + 12);
+          if (k <= 3) { c.textAlign = 'right'; c.fillText(String(Math.round(n0 / Math.pow(2, k))), x0 - 4, yy + 3); }
+        }
+        c.setLineDash([]);
+        c.textAlign = 'right'; c.fillText(String(n0), x0 - 4, y0 - gh + 3); c.fillText('0', x0 - 4, y0 + 3);
+        c.textAlign = 'center'; c.fillText('time (' + i.unit + ')  ·  T½ = ' + fmtT(i.hl) + ' ' + i.unit, x0 + gw / 2, y0 + 23);
+        // theory curve
+        c.strokeStyle = '#ffd84d'; c.setLineDash([6, 4]); c.lineWidth = 1.5; c.beginPath();
+        for (var p = 0; p <= 100; p++) { var t = tMax * p / 100; if (p) c.lineTo(X(t), Y(expected(t))); else c.moveTo(X(t), Y(expected(t))); }
+        c.stroke(); c.setLineDash([]);
+        // measured (stepped)
+        c.strokeStyle = '#4fe0c6'; c.lineWidth = 2; c.beginPath();
+        S.hist.forEach(function (q, j) {
+          if (!j) c.moveTo(X(q[0]), Y(q[1]));
+          else { c.lineTo(X(q[0]), Y(S.hist[j - 1][1])); c.lineTo(X(q[0]), Y(q[1])); }
+        });
+        c.stroke();
+        if (S.measHL != null) {
+          c.fillStyle = '#4fe0c6'; c.beginPath(); c.arc(X(S.measHL), Y(n0 / 2), 4, 0, 7); c.fill();
+        }
+        c.textAlign = 'left'; c.fillStyle = '#93a0c4'; c.fillText('N remaining', x0 + 6, y0 - gh + 14);
+      }
+
+      reset();
+    },
+
+    destroy: function () {}
+  });
+})();
