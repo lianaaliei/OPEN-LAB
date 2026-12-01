@@ -370,3 +370,127 @@
         for (var x = 12; x < w; x += 24) for (var y = 12; y < h; y += 24) g.fillRect(x, y, 1.5, 1.5);
         S.parts.forEach(function (p) { if (p.type === 'wire') drawPart(g, p); });
         S.parts.forEach(function (p) { if (p.type !== 'wire') drawPart(g, p); });
+        S.parts.forEach(function (p) { drawElectrons(g, p); });
+        S.parts.forEach(function (p) { if (p.type !== 'wire') drawBody(g, p); });
+        Object.keys(S.nodes).forEach(function (k) {
+          var n = S.nodes[k], dg = degree(k);
+          g.beginPath(); g.arc(n.x, n.y, dg > 1 ? 6 : 7, 0, 7);
+          if (dg > 1) { g.fillStyle = '#c98a3e'; g.fill(); }
+          else { g.fillStyle = '#0a0f1f'; g.fill(); g.strokeStyle = '#e8b06a'; g.lineWidth = 2; g.stroke(); }
+        });
+        if (S.drag && S.drag.dist >= 4) {
+          S.drag.moved.forEach(function (id) {
+            var a = S.nodes[id], nb = neighbours(id);
+            Object.keys(S.nodes).forEach(function (k) {
+              if (k === id || nb[k]) return;
+              var b = S.nodes[k];
+              if (Math.hypot(a.x - b.x, a.y - b.y) < SNAP) { g.strokeStyle = '#4fe0c6'; g.lineWidth = 2; g.beginPath(); g.arc(b.x, b.y, 13, 0, 7); g.stroke(); }
+            });
+          });
+        }
+        if (!S.parts.length) {
+          g.fillStyle = '#93a0c4'; g.font = '15px system-ui, sans-serif'; g.textAlign = 'center';
+          g.fillText('Add parts from the toolbox, or load a preset.', w / 2, h / 2);
+        }
+      }
+      function seg(p) { var a = S.nodes[p.n1], b = S.nodes[p.n2]; return { a: a, b: b, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, ang: Math.atan2(b.y - a.y, b.x - a.x), len: Math.hypot(b.x - a.x, b.y - a.y) }; }
+      function drawPart(g, p) {
+        var s = seg(p);
+        if (S.sel === p) { g.strokeStyle = 'rgba(79,224,198,0.35)'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(s.a.x, s.a.y); g.lineTo(s.b.x, s.b.y); g.stroke(); }
+        if (p.type === 'voltmeter') { g.strokeStyle = '#ff6f7d'; g.lineWidth = 2.5; }
+        else { g.strokeStyle = '#b8763a'; g.lineWidth = 7; }
+        g.lineCap = 'round'; g.beginPath(); g.moveTo(s.a.x, s.a.y); g.lineTo(s.b.x, s.b.y); g.stroke();
+        if (p.type !== 'voltmeter') { g.strokeStyle = '#e8a965'; g.lineWidth = 2; g.beginPath(); g.moveTo(s.a.x, s.a.y); g.lineTo(s.b.x, s.b.y); g.stroke(); }
+      }
+      function drawElectrons(g, p) {
+        if (p.type === 'voltmeter' || (p.type === 'switch' && !p.closed)) return;
+        var s = seg(p), sp = 20, n = Math.floor(s.len / sp);
+        if (n < 1) return;
+        var off = ((p.phase % sp) + sp) % sp, ux = (s.b.x - s.a.x) / s.len, uy = (s.b.y - s.a.y) / s.len;
+        g.fillStyle = '#6fb8ff';
+        for (var i = 0; i <= n; i++) {
+          var d = i * sp + off; if (d > s.len - 3 || d < 3) continue;
+          g.beginPath(); g.arc(s.a.x + ux * d, s.a.y + uy * d, 2.6, 0, 7); g.fill();
+        }
+      }
+      function drawBody(g, p) {
+        var s = seg(p);
+        g.save(); g.translate(s.mx, s.my); g.rotate(s.ang);
+        var flip = Math.cos(s.ang) < -0.01; // keep text upright
+        if (p.type === 'battery') {
+          var bg = g.createLinearGradient(0, -14, 0, 14); bg.addColorStop(0, '#3a3f4f'); bg.addColorStop(0.5, '#1d2130'); bg.addColorStop(1, '#0f121c');
+          g.fillStyle = bg; rr(g, -38, -14, 70, 28, 5); g.fill();
+          g.fillStyle = '#d68a3a'; rr(g, 18, -14, 14, 28, 4); g.fill();
+          g.fillStyle = '#d68a3a'; g.fillRect(32, -6, 6, 12);
+          g.fillStyle = '#ffd59a'; g.font = '700 13px system-ui, sans-serif'; g.textAlign = 'center';
+          g.save(); g.translate(-10, 0); if (flip) g.rotate(Math.PI); g.fillText(OL.fmt(p.value, 1) + ' V', 0, 5); g.restore();
+        } else if (p.type === 'resistor') {
+          g.fillStyle = '#d9c49a'; rr(g, -26, -10, 52, 20, 9); g.fill();
+          var bands = bandColors(p.value);
+          bands.forEach(function (c, i) { g.fillStyle = c; g.fillRect(-16 + i * 9, -10, 5, 20); });
+          g.fillStyle = '#c9a44a'; g.fillRect(16, -10, 4, 20);
+        } else if (p.type === 'bulb') {
+          var P = Math.abs(p.V * p.I), br = OL.clamp(Math.sqrt(P / 9), 0, 1.4);
+          if (br > 0.02) {
+            var rg = g.createRadialGradient(0, -16, 2, 0, -16, 26 + 70 * br);
+            rg.addColorStop(0, 'rgba(255,230,140,' + Math.min(0.95, br) + ')'); rg.addColorStop(1, 'rgba(255,200,80,0)');
+            g.fillStyle = rg; g.beginPath(); g.arc(0, -16, 26 + 70 * br, 0, 7); g.fill();
+          }
+          g.fillStyle = '#8d93a6'; rr(g, -10, -4, 20, 12, 3); g.fill();
+          g.strokeStyle = '#5c6275'; g.lineWidth = 1; for (var k = -1; k <= 2; k++) { g.beginPath(); g.moveTo(-10, k * 3 + 2); g.lineTo(10, k * 3 + 2); g.stroke(); }
+          g.fillStyle = 'rgba(' + (200 + 55 * Math.min(1, br)) + ',' + (220 + 30 * Math.min(1, br)) + ',' + (255 - 120 * Math.min(1, br)) + ',' + (0.22 + 0.7 * Math.min(1, br)) + ')';
+          g.strokeStyle = 'rgba(220,230,255,0.7)'; g.lineWidth = 1.5;
+          g.beginPath(); g.arc(0, -20, 16, 0, 7); g.fill(); g.stroke();
+          g.strokeStyle = br > 0.05 ? '#fff4c2' : '#6c7088'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-5, -4); g.lineTo(-4, -20); g.lineTo(-1, -16); g.lineTo(1, -22); g.lineTo(4, -16); g.lineTo(5, -4); g.stroke();
+        } else if (p.type === 'switch') {
+          g.fillStyle = '#2a2f40'; rr(g, -30, -6, 60, 12, 4); g.fill();
+          g.fillStyle = '#c98a3e'; g.beginPath(); g.arc(-20, 0, 4, 0, 7); g.arc(20, 0, 4, 0, 7); g.fill();
+          g.strokeStyle = '#e6ecff'; g.lineWidth = 4; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(-20, 0); var la = p.closed ? 0 : -0.6; g.lineTo(-20 + 42 * Math.cos(la), 42 * Math.sin(la)); g.stroke();
+          g.fillStyle = '#ff5d6c'; g.beginPath(); g.arc(-20 + 30 * Math.cos(la), 30 * Math.sin(la), 4, 0, 7); g.fill();
+        } else if (p.type === 'ammeter' || p.type === 'voltmeter') {
+          var am = p.type === 'ammeter';
+          g.fillStyle = am ? '#f2c14e' : '#ff6f7d'; rr(g, -26, -17, 52, 34, 7); g.fill();
+          g.fillStyle = '#0b1a12'; rr(g, -21, -12, 42, 24, 4); g.fill();
+          g.save(); if (flip) g.rotate(Math.PI);
+          g.fillStyle = '#5be38b'; g.font = '600 11px ui-monospace, Menlo, monospace'; g.textAlign = 'center';
+          g.fillText(am ? OL.fmt(Math.abs(p.I), 2) : OL.fmt(Math.abs(p.V), 2), 0, 1);
+          g.fillStyle = '#93a0c4'; g.font = '700 8px system-ui, sans-serif'; g.fillText(am ? 'A' : 'V', 0, 10);
+          g.restore();
+        }
+        g.restore();
+        if (S.values && (p.type === 'resistor' || p.type === 'bulb')) {
+          var d = p.type === 'bulb' ? -30 : 28, ox = -Math.sin(s.ang) * d, oy = Math.cos(s.ang) * d;
+          if (p.type === 'bulb') { ox = 0; oy = 30; }
+          g.fillStyle = '#e6ecff'; g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center';
+          g.fillText(OL.fmt(p.value, 0) + ' Ω', s.mx + ox, s.my + oy + 4);
+        }
+      }
+      function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+      var BAND = ['#111', '#7a4a20', '#d12d2d', '#f08a24', '#f2d43a', '#3aa655', '#2f6fd6', '#8a4fd1', '#8a8a8a', '#f4f4f4'];
+      function bandColors(v) {
+        var r = Math.round(v), e = 0; while (r >= 100) { r = Math.round(r / 10); e++; }
+        var d1 = Math.floor(r / 10), d2 = r % 10;
+        if (r < 10) { d1 = r; d2 = 0; e = e - 1; }
+        return [BAND[d1], BAND[d2], e < 0 ? '#c9a44a' : BAND[e]];
+      }
+
+      ui.loop(function (dt) {
+        if (!dt) return;
+        var any = false;
+        S.parts.forEach(function (p) {
+          if (Math.abs(p.I) < 1e-6) return;
+          // electrons drift opposite to conventional current (n1→n2 positive)
+          var v = OL.clamp(-p.I * 45, -320, 320);
+          p.phase += v * dt; any = true;
+        });
+        if (any || S.drag) draw();
+      });
+
+      presetSeries();
+      renderSel();
+    },
+
+    destroy: function () { S = null; }
+  });
+})();
