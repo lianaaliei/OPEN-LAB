@@ -86,3 +86,93 @@
           { q: 'Two equal masses collide head-on elastically; one was at rest. Afterwards…', options: ['They move together', 'The moving ball stops and the other moves off', 'Both bounce back', 'Both stop'], answer: 1, why: 'Equal masses in an elastic head-on collision swap velocities.' }
         ]
       });
+
+      /* physics */
+      function radius(m) { return 0.18 + 0.17 * Math.cbrt(m); }
+      function preset() {
+        var key = S.mode + '-' + S.n;
+        S.setup = PRESETS[key].map(function (p) { return { x: p[0], y: p[1], vx: p[2], vy: S.mode === '1d' ? 0 : p[3] }; });
+        reset();
+      }
+      function reset() {
+        S.balls = S.setup.map(function (b, i) { return { x: b.x, y: b.y, vx: b.vx, vy: b.vy, m: S.mass[i] }; });
+        S.setup.forEach(function (b, i) { b.m = S.mass[i]; });
+        S.t = 0; S.acc = 0; S.hits = 0; S.running = false; S.before = totals(S.setup);
+        S.trails = S.balls.map(function () { return []; });
+        tr.setPlaying(false); show(); draw();
+      }
+      function totals(list) {
+        var o = { px: 0, py: 0, ke: 0 };
+        list.forEach(function (b, i) { var m = S.mass[i]; o.px += m * b.vx; o.py += m * b.vy; o.ke += 0.5 * m * (b.vx * b.vx + b.vy * b.vy); });
+        o.p = Math.hypot(o.px, o.py);
+        return o;
+      }
+      function step() {
+        var B = S.balls;
+        B.forEach(function (b) { b.x += b.vx * H; b.y += b.vy * H; });
+        for (var i = 0; i < B.length; i++) for (var j = i + 1; j < B.length; j++) {
+          var a = B[i], b = B[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), rr = radius(a.m) + radius(b.m);
+          if (d >= rr || d < 1e-9) continue;
+          var nx = dx / d, ny = dy / d, vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          var ia = 1 / a.m, ib = 1 / b.m, push = (rr - d) / (ia + ib);
+          a.x -= nx * push * ia; a.y -= ny * push * ia; b.x += nx * push * ib; b.y += ny * push * ib;
+          if (vn >= 0) continue;
+          var J = -(1 + S.e) * vn / (ia + ib);
+          a.vx -= J * nx * ia; a.vy -= J * ny * ia; b.vx += J * nx * ib; b.vy += J * ny * ib;
+          S.hits++;
+        }
+        S.t += H;
+      }
+      function show() {
+        var b = S.before || totals(S.setup), a = totals(S.balls);
+        R.p0(b.p); R.p1(a.p); R.k0(b.ke); R.k1(a.ke);
+        vNote.textContent = S.balls.map(function (x, i) {
+          return 'ABC'[i] + ': v = ' + (S.mode === '1d' ? OL.fmt(x.vx, 2) : '(' + OL.fmt(x.vx, 2) + ', ' + OL.fmt(x.vy, 2) + ')') + ' m/s';
+        }).join('   ');
+      }
+
+      ui.loop(function (dt) {
+        if (S.running) {
+          S.acc += dt; var n = 0;
+          while (S.acc >= H && n < 100) { step(); S.acc -= H; n++; }
+          S.balls.forEach(function (b, i) { var t = S.trails[i]; t.push([b.x, b.y]); if (t.length > 240) t.shift(); });
+          var Ly = L(), out = S.balls.every(function (b) { return b.x < -1 || b.x > WM + 1 || Math.abs(b.y) > Ly.hm / 2 + 1; });
+          if (out || S.t > 30) { S.running = false; tr.setPlaying(false); }
+          show();
+        }
+        draw();
+      });
+
+      /* layout & interaction */
+      function L() { var sc = cv.w / WM; return { sc: sc, hm: cv.h / sc, cy: cv.h * (S.mode === '1d' ? 0.45 : 0.5) }; }
+      function P(Ly, x, y) { return { x: x * Ly.sc, y: Ly.cy - y * Ly.sc }; }
+      function ptr(e) { var r = cv.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      cv.cv.addEventListener('pointerdown', function (e) {
+        var p = ptr(e), Ly = L();
+        if (S.t > 0) reset();
+        for (var pass = 0; pass < 2 && !S.drag; pass++) S.setup.forEach(function (b, i) {
+          if (S.drag) return;
+          var c = P(Ly, b.x, b.y), tip = P(Ly, b.x + b.vx * ARROW, b.y + b.vy * ARROW);
+          if (pass === 0 && Math.hypot(p.x - tip.x, p.y - tip.y) < 18) S.drag = { i: i, kind: 'v' };
+          if (pass === 1 && Math.hypot(p.x - c.x, p.y - c.y) < radius(S.mass[i]) * Ly.sc + 8) S.drag = { i: i, kind: 'pos', ox: p.x - c.x, oy: p.y - c.y };
+        });
+        if (S.drag) cv.cv.setPointerCapture(e.pointerId);
+      });
+      cv.cv.addEventListener('pointermove', function (e) {
+        if (!S.drag) return;
+        var p = ptr(e), Ly = L(), b = S.setup[S.drag.i];
+        if (S.drag.kind === 'v') {
+          var vx = (p.x / Ly.sc - b.x) / ARROW, vy = ((Ly.cy - p.y) / Ly.sc - b.y) / ARROW;
+          if (S.mode === '1d') vy = 0;
+          var s = Math.hypot(vx, vy); if (s > VMAX) { vx *= VMAX / s; vy *= VMAX / s; }
+          b.vx = Math.round(vx * 10) / 10; b.vy = Math.round(vy * 10) / 10;
+        } else {
+          var r = radius(S.mass[S.drag.i]);
+          b.x = OL.clamp((p.x - S.drag.ox) / Ly.sc, r, WM - r);
+          if (S.mode === '2d') b.y = OL.clamp((Ly.cy - p.y + S.drag.oy) / Ly.sc, -Ly.hm / 2 + r, Ly.hm / 2 - r);
+        }
+        reset();
+      });
+      function end() { S.drag = null; }
+      cv.cv.addEventListener('pointerup', end);
+      cv.cv.addEventListener('pointercancel', end);
