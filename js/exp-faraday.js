@@ -97,3 +97,91 @@
         var d2 = (dx * dx + 2.2 * dy * dy) / (COIL_R * COIL_R);
         return (S.flip ? -1 : 1) * PHI0 * S.strength / Math.pow(1 + d2, 1.5);
       }
+
+      /* Interaction */
+      function ptr(e) { var r = cv.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      cv.cv.addEventListener('pointerdown', function (e) {
+        var p = ptr(e);
+        if (Math.abs(p.x - S.mx) < 80 && Math.abs(p.y - S.my) < 28) {
+          S.drag = true; S.off.x = S.mx - p.x; S.off.y = S.my - p.y;
+          if (S.auto) { S.auto = false; autoT.set(false); }
+          cv.cv.setPointerCapture(e.pointerId);
+        }
+      });
+      cv.cv.addEventListener('pointermove', function (e) {
+        if (!S.drag) return;
+        var p = ptr(e);
+        S.mx = OL.clamp(p.x + S.off.x, 40, cv.w - 40);
+        S.my = OL.clamp(p.y + S.off.y, 40, cv.h * 0.75);
+        if (Math.abs(S.my - axisY()) < 10) S.my = axisY(); // snap to axis
+      });
+      function end() { S.drag = false; }
+      cv.cv.addEventListener('pointerup', end);
+      cv.cv.addEventListener('pointercancel', end);
+
+      /* Loop */
+      ui.loop(function (dt) {
+        if (dt <= 0) { draw(); return; }
+        S.t += dt;
+        if (S.auto) {
+          S.autoT += dt;
+          var lo = 70, hi = cv.w - 70;
+          S.mx = (lo + hi) / 2 - Math.cos(S.autoT * 1.6) * (hi - lo) / 2; S.my = axisY();
+        }
+        if (S.skip) { S.skip = false; S.lastX = S.mx; S.phi = [flux(0), flux(1)]; }
+        S.vx = 0.8 * S.vx + 0.2 * ((S.mx - S.lastX) / PX_PER_M / dt);
+        S.lastX = S.mx;
+        for (var i = 0; i < 2; i++) {
+          var ph = flux(i), raw = i < S.coils ? -S.turns[i] * (ph - S.phi[i]) / dt : 0;
+          S.phi[i] = ph;
+          S.emfS[i] += (raw - S.emfS[i]) * Math.min(1, dt / 0.04);
+          S.emf[i] = S.emfS[i];
+          S.peak[i] = Math.max(S.peak[i], Math.abs(S.emf[i]) * 1000);
+        }
+        S.hist.push([S.t, S.emf[0] * 1000, S.emf[1] * 1000]);
+        while (S.hist.length && S.hist[0][0] < S.t - 8) S.hist.shift();
+        if (++S.gTick % 3 === 0) {
+          graph.clear();
+          var t0 = Math.max(0, S.t - 8);
+          S.hist.forEach(function (p) { graph.add(0, p[0] - t0, p[1]); if (S.coils > 1) graph.add(1, p[0] - t0, p[2]); });
+          graph.draw();
+        }
+        R.phiA(S.phi[0] * S.turns[0] * 1000); R.emfA(S.emf[0] * 1000);
+        R.phiB(S.coils > 1 ? S.phi[1] * S.turns[1] * 1000 : '—'); R.emfB(S.coils > 1 ? S.emf[1] * 1000 : '—');
+        R.v(Math.abs(S.vx)); R.pk(S.peak[0]);
+        selB.el.style.opacity = S.coils > 1 ? 1 : 0.45;
+        draw();
+      });
+
+      /* Drawing */
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h, ay = axisY(), i;
+        var bg = c.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#0e1530'); bg.addColorStop(1, '#0b1020');
+        c.fillStyle = bg; c.fillRect(0, 0, w, h);
+        c.strokeStyle = 'rgba(147,160,196,0.18)'; c.setLineDash([4, 6]);
+        c.beginPath(); c.moveTo(0, ay); c.lineTo(w, ay); c.stroke(); c.setLineDash([]);
+        for (i = 0; i < S.coils; i++) drawCoil(c, i, true);
+        drawMagnet(c);
+        for (i = 0; i < S.coils; i++) { drawCoil(c, i, false); drawCircuit(c, i); }
+      }
+      function coilDims(i) {
+        var n = S.turns[i], loops = Math.round(4 + Math.sqrt(n) * 0.9), rr = COIL_R * PX_PER_M;
+        return { x: coilX(i), loops: loops, rx: 12, ry: rr, len: loops * 7 };
+      }
+      function drawCoil(c, i, back) {
+        var d = coilDims(i), ay = axisY(), x0 = d.x - d.len / 2, col = i ? '#56c8ff' : '#ffb547';
+        c.lineWidth = 3.5; c.strokeStyle = back ? 'rgba(160,100,40,0.55)' : '#d88a2c';
+        if (i) c.strokeStyle = back ? 'rgba(40,110,150,0.55)' : '#3fa7d8';
+        for (var k = 0; k < d.loops; k++) {
+          var cx = x0 + k * 7 + 3.5;
+          c.beginPath(); c.ellipse(cx, ay, d.rx, d.ry, 0, back ? -Math.PI / 2 : Math.PI / 2, back ? Math.PI / 2 : Math.PI * 1.5); c.stroke();
+        }
+        if (!back) {
+          c.fillStyle = col; c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'center';
+          c.fillText('Coil ' + (i ? 'B' : 'A') + ' · ' + S.turns[i] + ' turns', d.x, ay - d.ry - 14);
+        }
+      }
+      function drawMagnet(c) {
+        var L = 120, W = 30, x = S.mx - L / 2, y = S.my - W / 2, nRight = !S.flip;
+        c.save(); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 12;
