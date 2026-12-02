@@ -140,3 +140,98 @@
       cv.cv.addEventListener('pointerup', end);
       cv.cv.addEventListener('pointercancel', end);
 
+      /* drawing */
+      function draw() {
+        var c = cv.ctx, Ly = L(), w = Ly.w, h = Ly.h, sg = sign(), mag = Math.abs(sg) * (S.I > 0 ? 1 : 0);
+        var bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0e1530'); bg.addColorStop(1, '#0b1020');
+        c.fillStyle = bg; c.fillRect(0, 0, w, h);
+        var tableY = Ly.cy + Ly.r + 34;
+        c.fillStyle = '#1b2547'; c.fillRect(0, tableY, w, 6);
+        // field lines (mirror horizontally about the coil centre when N is on the left)
+        if (S.lines && S.I > 0) {
+          if (!S.cache) S.cache = traceLines(Ly);
+          c.save(); if (sg < 0) { c.translate(2 * Ly.cx, 0); c.scale(-1, 1); }
+          c.strokeStyle = 'rgba(255,111,174,' + (S.cache.alpha * mag).toFixed(3) + ')'; c.lineWidth = 1.5;
+          S.cache.lines.forEach(function (pts) {
+            c.beginPath(); pts.forEach(function (q, i) { if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.stroke();
+            c.fillStyle = c.strokeStyle;
+            for (var j = Math.floor(((S.flow * 0.5 % 40) + 40) % 40 / 4) + 5; j < pts.length - 2; j += 10 * 3) {
+              var a = Math.atan2(pts[j + 1][1] - pts[j][1], pts[j + 1][0] - pts[j][0]), x = pts[j][0], y = pts[j][1];
+              c.beginPath(); c.moveTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5); c.lineTo(x + Math.cos(a + 2.5) * 5, y + Math.sin(a + 2.5) * 5); c.lineTo(x + Math.cos(a - 2.5) * 5, y + Math.sin(a - 2.5) * 5); c.fill();
+            }
+          });
+          c.restore();
+        }
+        // core
+        var x0 = Ly.cx - Ly.a, x1 = Ly.cx + Ly.a;
+        if (S.iron) { var g = c.createLinearGradient(0, Ly.cy - Ly.r, 0, Ly.cy + Ly.r); g.addColorStop(0, '#9aa3b8'); g.addColorStop(0.5, '#5c6478'); g.addColorStop(1, '#2e3446'); c.fillStyle = g; c.fillRect(x0 - 16, Ly.cy - Ly.r * 0.7, Ly.a * 2 + 32, Ly.r * 1.4); }
+        else { c.strokeStyle = 'rgba(147,160,196,0.35)'; c.setLineDash([4, 4]); c.strokeRect(x0 - 6, Ly.cy - Ly.r * 0.7, Ly.a * 2 + 12, Ly.r * 1.4); c.setLineDash([]); }
+        // windings
+        var loops = OL.clamp(Math.round(S.N / 5), 2, 40), step = Ly.a * 2 / loops;
+        for (var i = 0; i < loops; i++) {
+          var x = x0 + step * (i + 0.5);
+          c.strokeStyle = '#a0612c'; c.lineWidth = Math.max(1.5, step * 0.55);
+          c.beginPath(); c.ellipse(x, Ly.cy, step * 0.4, Ly.r, 0, Math.PI / 2, Math.PI * 1.5); c.stroke();
+          c.strokeStyle = '#ffb06a'; c.beginPath(); c.ellipse(x, Ly.cy, step * 0.4, Ly.r, 0, -Math.PI / 2, Math.PI / 2); c.stroke();
+        }
+        // pole labels
+        if (mag > 0.05) {
+          c.font = '800 20px system-ui, sans-serif'; c.textAlign = 'center';
+          c.fillStyle = '#ff5d6c'; c.fillText('N', sg > 0 ? x1 + 30 : x0 - 30, Ly.cy - Ly.r - 8);
+          c.fillStyle = '#5b9bff'; c.fillText('S', sg > 0 ? x0 - 30 : x1 + 30, Ly.cy - Ly.r - 8);
+        }
+        // leads and source
+        var sx = Ly.cx, sy = Math.min(h - 40, tableY + 70);
+        c.strokeStyle = '#c9d2f0'; c.lineWidth = 2; c.beginPath();
+        c.moveTo(x0, Ly.cy + Ly.r); c.lineTo(x0, sy); c.lineTo(sx - 30, sy); c.moveTo(sx + 30, sy); c.lineTo(x1, sy); c.lineTo(x1, Ly.cy + Ly.r); c.stroke();
+        if (S.src === 'dc') {
+          c.fillStyle = '#2a3560'; c.fillRect(sx - 30, sy - 14, 60, 28); c.fillStyle = '#ffb547'; c.fillRect(sx - 28, sy - 12, 56 * S.I / 5, 24);
+          c.fillStyle = '#e6ecff'; c.font = '700 13px system-ui, sans-serif'; c.textAlign = 'center';
+          c.fillText(S.rev ? '−   +' : '+   −', sx, sy + 5);
+        } else {
+          c.strokeStyle = '#ffb547'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, 24, 0, 7); c.stroke(); c.beginPath();
+          for (var q = -16; q <= 16; q++) c.lineTo(sx + q, sy - Math.sin(q / 16 * Math.PI + 2 * Math.PI * AC_HZ * S.t) * 9);
+          c.stroke();
+        }
+        // moving charge dots on the leads show current
+        c.fillStyle = '#ffd84d';
+        var path = [[x1, Ly.cy + Ly.r], [x1, sy], [x0, sy], [x0, Ly.cy + Ly.r]], segs = [], tot = 0;
+        for (i = 0; i < 3; i++) { var l = Math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]); segs.push(l); tot += l; }
+        if (mag > 0.05) for (var d = ((S.flow % 24) + 24) % 24; d < tot; d += 24) {
+          var dd = d, si = 0; while (dd > segs[si] && si < 2) { dd -= segs[si]; si++; }
+          var A = path[si], Bp = path[si + 1], f = dd / segs[si];
+          c.beginPath(); c.arc(A[0] + (Bp[0] - A[0]) * f, A[1] + (Bp[1] - A[1]) * f, 2.5, 0, 7); c.fill();
+        }
+        // paperclips: rest on the table, or cling to the nearer coil end
+        S.clips.forEach(function (cl, i) {
+          var hx = x1 + 30 + i * 18, hy = tableY - 4, end = sg >= 0 ? x1 : x0;
+          var tx = cl.held ? end + (sg >= 0 ? 10 + (i % 2) * 14 : -10 - (i % 2) * 14) : hx;
+          var ty = cl.held ? Ly.cy - Ly.r * 0.5 + Math.floor(i / 2) * 12 : hy;
+          if (S.iron && cl.held) tx = sg >= 0 ? x1 + 18 + (i % 2) * 14 : x0 - 18 - (i % 2) * 14;
+          if (cl.x == null) { cl.x = hx; cl.y = hy; }
+          cl.x += (tx - cl.x) * 0.15; cl.y += (ty - cl.y) * 0.15;
+          c.save(); c.translate(cl.x, cl.y); c.rotate(cl.held ? Math.PI / 2 : cl.rot);
+          c.strokeStyle = '#c9d2f0'; c.lineWidth = 1.6; c.beginPath();
+          c.moveTo(-8, 2); c.lineTo(6, 2); c.arc(6, 0, 2, Math.PI / 2, -Math.PI / 2, true); c.lineTo(-7, -2); c.arc(-7, 0, 2, -Math.PI / 2, Math.PI / 2, true); c.stroke();
+          c.restore();
+        });
+        // compass
+        var cp = compPos(Ly), ang = S.comp.ang;
+        c.fillStyle = '#e6ecff'; c.beginPath(); c.arc(cp.x, cp.y, 26, 0, 7); c.fill();
+        c.strokeStyle = S.drag ? '#4fe0c6' : '#5c6478'; c.lineWidth = 3; c.stroke();
+        c.save(); c.translate(cp.x, cp.y); c.rotate(ang);
+        c.fillStyle = '#ff5d6c'; c.beginPath(); c.moveTo(20, 0); c.lineTo(0, -5); c.lineTo(0, 5); c.fill();
+        c.fillStyle = '#5b6480'; c.beginPath(); c.moveTo(-20, 0); c.lineTo(0, -5); c.lineTo(0, 5); c.fill();
+        c.restore();
+        c.fillStyle = '#0b1020'; c.beginPath(); c.arc(cp.x, cp.y, 2.5, 0, 7); c.fill();
+        c.fillStyle = 'rgba(230,236,255,0.7)'; c.font = '12px ui-monospace, Menlo, monospace'; c.textAlign = 'right';
+        c.fillText('B centre = ' + OL.fmt(Math.abs(Bnow()), 2) + ' mT', w - 14, 22);
+        c.fillText(S.N + ' turns · ' + OL.fmt(S.I, 1) + ' A · ' + (S.iron ? 'iron core' : 'air core'), w - 14, 40);
+        c.textAlign = 'left'; c.fillText('↑ Earth N', 12, 22);
+      }
+
+      show(L()); draw();
+    },
+    destroy: function () {}
+  });
+})();
