@@ -185,3 +185,49 @@
       function drawMagnet(c) {
         var L = 120, W = 30, x = S.mx - L / 2, y = S.my - W / 2, nRight = !S.flip;
         c.save(); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 12;
+        c.fillStyle = nRight ? '#3f7bff' : '#e8445a'; c.fillRect(x, y, L / 2, W);
+        c.fillStyle = nRight ? '#e8445a' : '#3f7bff'; c.fillRect(x + L / 2, y, L / 2, W);
+        c.restore();
+        c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x, y, L, 5);
+        c.fillStyle = '#fff'; c.font = '700 16px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText(nRight ? 'S' : 'N', x + L / 4, S.my + 6); c.fillText(nRight ? 'N' : 'S', x + 3 * L / 4, S.my + 6);
+        if (S.drag) { c.strokeStyle = '#4fe0c6'; c.lineWidth = 2; c.strokeRect(x - 4, y - 4, L + 8, W + 8); }
+      }
+      function drawCircuit(c, i) {
+        var d = coilDims(i), ay = axisY(), top = ay + d.ry + 18, gy = Math.min(cv.h - 60, top + 70);
+        var emf = S.emf[i], I = emf / R_CIRCUIT, x0 = d.x - d.len / 2, x1 = d.x + d.len / 2;
+        // leads
+        c.strokeStyle = '#c9d2f0'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x0 + 3, ay + d.ry); c.lineTo(x0 + 3, gy); c.lineTo(d.x - 36, gy);
+        c.moveTo(x1 - 3, ay + d.ry); c.lineTo(x1 - 3, gy); c.lineTo(d.x + 36, gy); c.stroke();
+        // bulb (left) brightness ∝ power
+        var bx = d.x - 52, by = gy - 26, glow = OL.clamp(Math.abs(emf) / 0.35, 0, 1);
+        if (glow > 0.02) {
+          var g = c.createRadialGradient(bx, by, 2, bx, by, 18 + 50 * glow);
+          g.addColorStop(0, 'rgba(255,230,140,' + (0.85 * glow) + ')'); g.addColorStop(1, 'rgba(255,200,80,0)');
+          c.fillStyle = g; c.beginPath(); c.arc(bx, by, 18 + 50 * glow, 0, 7); c.fill();
+        }
+        c.fillStyle = 'rgb(' + Math.round(70 + 185 * glow) + ',' + Math.round(80 + 150 * glow) + ',' + Math.round(110 - 30 * glow) + ')';
+        c.strokeStyle = '#c9d2f0'; c.lineWidth = 1.5;
+        c.beginPath(); c.arc(bx, by, 12, 0, 7); c.fill(); c.stroke();
+        c.fillStyle = '#6d7799'; c.fillRect(bx - 6, by + 10, 12, 10);
+        c.beginPath(); c.moveTo(bx, by + 20); c.lineTo(bx, gy); c.stroke();
+        // galvanometer (right)
+        var gx = d.x + 40, gr = 26, needle = OL.clamp(I * 1000 / 60, -1, 1) * 1.1;
+        c.fillStyle = '#e9edf8'; c.beginPath(); c.arc(gx, gy - 4, gr, Math.PI, 0); c.closePath(); c.fill();
+        c.strokeStyle = '#8b96b8'; c.lineWidth = 1;
+        for (var k = -4; k <= 4; k++) {
+          var a = -Math.PI / 2 + k * 0.275;
+          c.beginPath(); c.moveTo(gx + Math.cos(a) * gr, gy - 4 + Math.sin(a) * gr); c.lineTo(gx + Math.cos(a) * (gr - 5), gy - 4 + Math.sin(a) * (gr - 5)); c.stroke();
+        }
+        c.strokeStyle = '#e8445a'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(gx, gy - 4); c.lineTo(gx + Math.sin(needle) * (gr - 4), gy - 4 - Math.cos(needle) * (gr - 4)); c.stroke();
+        c.fillStyle = '#1b2450'; c.beginPath(); c.arc(gx, gy - 4, 3, 0, 7); c.fill();
+        c.fillStyle = '#93a0c4'; c.font = '11px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+        c.fillText(OL.fmt(I * 1000, 1) + ' mA', gx, gy + 14);
+      }
+    },
+
+    destroy: function () {}
+  });
+})();
