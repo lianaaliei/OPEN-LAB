@@ -122,3 +122,126 @@
       cv.cv.addEventListener('pointerup', end);
       cv.cv.addEventListener('pointercancel', end);
       cv.cv.addEventListener('dblclick', function () { S.flip = !S.flip; });
+
+      /* Loop: compass needle as a damped rotor */
+      ui.loop(function (dt) {
+        var b = field(S.cx, S.cy, true), mag = Math.hypot(b.x, b.y);
+        if (mag > 1e-6 && dt > 0) {
+          var target = Math.atan2(b.y, b.x), diff = Math.atan2(Math.sin(target - S.ang), Math.cos(target - S.ang));
+          var k = 40 * Math.min(1, mag / 30) + 4;
+          S.angV += (k * Math.sin(diff) - 5 * S.angV) * dt;
+          S.ang += S.angV * dt;
+        }
+        var m = field(S.cx, S.cy, false);
+        R.B(mag); R.dir(dirDeg(b)); R.r(dist() / PX_PER_CM); R.bm(Math.hypot(m.x, m.y));
+        draw();
+      });
+
+      /* Drawing */
+      function traceLine(c, x, y, dir, w, h) {
+        var p = poles(), pts = [[x, y]], i, step = 4;
+        for (i = 0; i < 700; i++) {
+          var b1 = field(x, y, true), m1 = Math.hypot(b1.x, b1.y);
+          if (m1 < 1e-6) break;
+          var hx = x + dir * step * 0.5 * b1.x / m1, hy = y + dir * step * 0.5 * b1.y / m1;
+          var b2 = field(hx, hy, true), m2 = Math.hypot(b2.x, b2.y);
+          if (m2 < 1e-6) break;
+          x += dir * step * b2.x / m2; y += dir * step * b2.y / m2;
+          pts.push([x, y]);
+          if (x < -60 || y < -60 || x > w + 60 || y > h + 60) break;
+          if (Math.hypot(x - (dir > 0 ? p.sx : p.nx), y - (dir > 0 ? p.sy : p.ny)) < 6) break;
+        }
+        c.beginPath();
+        pts.forEach(function (q, k) { if (k) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); });
+        c.stroke();
+        // arrowhead mid-way
+        var mid = Math.floor(pts.length / 2);
+        if (pts.length > 8) {
+          var a = pts[mid], bb = pts[mid + 1], ang = Math.atan2(bb[1] - a[1], bb[0] - a[0]) + (dir < 0 ? Math.PI : 0);
+          c.save(); c.translate(a[0], a[1]); c.rotate(ang);
+          c.beginPath(); c.moveTo(6, 0); c.lineTo(-4, -4); c.lineTo(-4, 4); c.closePath(); c.fill(); c.restore();
+        }
+      }
+
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h, i, j;
+        var bg = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, Math.max(w, h));
+        bg.addColorStop(0, '#111a38'); bg.addColorStop(1, '#0b1020');
+        c.fillStyle = bg; c.fillRect(0, 0, w, h);
+        if (S.strength <= 0 && !S.earth) { drawMagnet(c); drawCompass(c); return; }
+
+        if (S.showGrid) {
+          var gs = 34;
+          for (i = gs / 2; i < w; i += gs) for (j = gs / 2; j < h; j += gs) {
+            var b = field(i, j, true), m = Math.hypot(b.x, b.y);
+            if (m < 1e-6) continue;
+            var a = Math.atan2(b.y, b.x), alpha = OL.clamp(Math.log10(m + 1) / 3, 0.12, 0.95);
+            c.save(); c.translate(i, j); c.rotate(a); c.globalAlpha = alpha;
+            c.fillStyle = '#ff5a6e'; c.beginPath(); c.moveTo(10, 0); c.lineTo(0, -2.6); c.lineTo(0, 2.6); c.fill();
+            c.fillStyle = '#dfe6ff'; c.beginPath(); c.moveTo(-10, 0); c.lineTo(0, -2.6); c.lineTo(0, 2.6); c.fill();
+            c.restore();
+          }
+          c.globalAlpha = 1;
+        }
+
+        if (S.showLines && S.strength > 0) {
+          var p = poles(), n = 18;
+          c.strokeStyle = 'rgba(255,111,174,0.55)'; c.fillStyle = 'rgba(255,111,174,0.85)'; c.lineWidth = 1.3;
+          for (i = 0; i < n; i++) {
+            var t = (i + 0.5) / n * Math.PI * 2;
+            traceLine(c, p.nx + Math.cos(t) * 9, p.ny + Math.sin(t) * 9, 1, w, h);
+          }
+          if (S.earth) for (i = 0; i < 4; i++) {
+            var t2 = (i + 0.5) / 4 * Math.PI * 2;
+            traceLine(c, p.sx + Math.cos(t2) * 9, p.sy + Math.sin(t2) * 9, -1, w, h);
+          }
+        }
+        if (S.earth) {
+          c.fillStyle = 'rgba(230,236,255,0.75)'; c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'right';
+          c.fillText('↑ Geographic north', w - 14, 22);
+        }
+        drawMagnet(c); drawCompass(c);
+      }
+
+      function drawMagnet(c) {
+        var x = S.mx - ML / 2, y = S.my - MW / 2, nLeft = S.flip;
+        c.save();
+        c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 14; c.shadowOffsetY = 4;
+        c.fillStyle = nLeft ? '#e8445a' : '#3f7bff'; c.fillRect(x, y, ML / 2, MW);
+        c.fillStyle = nLeft ? '#3f7bff' : '#e8445a'; c.fillRect(x + ML / 2, y, ML / 2, MW);
+        c.restore();
+        c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x, y, ML, 6);
+        c.globalAlpha = 0.35 + 0.65 * S.strength;
+        c.fillStyle = '#fff'; c.font = '700 18px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText(nLeft ? 'N' : 'S', x + ML / 4, S.my + 6); c.fillText(nLeft ? 'S' : 'N', x + 3 * ML / 4, S.my + 6);
+        c.globalAlpha = 1;
+        if (S.drag === 'magnet') { c.strokeStyle = '#4fe0c6'; c.lineWidth = 2; c.strokeRect(x - 4, y - 4, ML + 8, MW + 8); }
+      }
+
+      function drawCompass(c) {
+        var r = 32;
+        c.save(); c.translate(S.cx, S.cy);
+        c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 12;
+        c.fillStyle = '#1b2450'; c.beginPath(); c.arc(0, 0, r + 4, 0, 7); c.fill();
+        c.shadowBlur = 0;
+        c.fillStyle = '#e9edf8'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+        c.strokeStyle = '#8b96b8'; c.lineWidth = 1;
+        for (var k = 0; k < 16; k++) {
+          var a = k * Math.PI / 8, l = k % 4 === 0 ? 6 : 3;
+          c.beginPath(); c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * (r - l), Math.sin(a) * (r - l)); c.stroke();
+        }
+        c.rotate(S.ang);
+        c.fillStyle = '#e8445a'; c.beginPath(); c.moveTo(r - 5, 0); c.lineTo(0, -5); c.lineTo(0, 5); c.fill();
+        c.fillStyle = '#5a6584'; c.beginPath(); c.moveTo(-(r - 5), 0); c.lineTo(0, -5); c.lineTo(0, 5); c.fill();
+        c.fillStyle = '#1b2450'; c.beginPath(); c.arc(0, 0, 3, 0, 7); c.fill();
+        c.restore();
+        if (S.drag === 'compass') { c.strokeStyle = '#4fe0c6'; c.lineWidth = 2; c.beginPath(); c.arc(S.cx, S.cy, r + 9, 0, 7); c.stroke(); }
+        var b = field(S.cx, S.cy, true);
+        c.fillStyle = 'rgba(230,236,255,0.85)'; c.font = '12px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+        c.fillText(OL.fmt(Math.hypot(b.x, b.y), 1) + ' µT', S.cx, S.cy + r + 22);
+      }
+    },
+
+    destroy: function () {}
+  });
+})();
