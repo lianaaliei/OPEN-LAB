@@ -188,3 +188,75 @@
         var perim = 2 * (S.W + BOX_H), Pnow = imp / (perim * h) * C_P;
         S.Pmeas += (Pnow - S.Pmeas) * Math.min(1, h / 0.8);
       }
+
+      ui.loop(function (dt) {
+        if (S.running && dt > 0) {
+          var sub = 6, h = dt / sub;
+          for (var i = 0; i < sub; i++) step(h);
+          if (S.flash > 0) S.flash -= dt;
+          if (++S.gTick % 8 === 0 && S.p.length) { graph.add(0, V(), S.Pmeas); graph.draw(); }
+        }
+        R.P(S.Pmeas); R.V(V()); R.T(temp()); R.N(S.p.length); R.Pi(Pideal());
+        R.PV(S.p.length && temp() > 0 ? S.Pmeas * 1000 * V() * 1e-3 / (n() * temp()) : null);
+        draw();
+      });
+
+      /* Drawing */
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h, L = layout(), sc = L.sc, x0 = L.x0, y0 = L.y0, bh = BOX_H * sc, px = x0 + S.W * sc;
+        c.fillStyle = '#0b1020'; c.fillRect(0, 0, w, h);
+        var T = temp(), hot = OL.clamp((T - 300) / 600, -1, 1);
+        // heater plate glow
+        var hc = S.heat > 0 ? 'rgba(255,90,40,' + (0.25 + 0.6 * S.heat) + ')' : S.heat < 0 ? 'rgba(80,170,255,' + (0.25 - 0.6 * S.heat) + ')' : 'rgba(147,160,196,0.25)';
+        c.fillStyle = hc; c.fillRect(x0, y0 + bh + 4, W_MAX * sc, 10);
+        c.fillStyle = '#93a0c4'; c.font = '11px system-ui, sans-serif'; c.textAlign = 'left';
+        c.fillText(S.heat > 0 ? 'Heating' : S.heat < 0 ? 'Cooling' : 'Heater off', x0, y0 + bh + 30);
+        // gas region
+        c.fillStyle = hot > 0 ? 'rgba(255,122,89,' + (0.05 + 0.1 * hot) + ')' : 'rgba(86,200,255,' + (0.05 - 0.1 * hot) + ')';
+        c.fillRect(x0, y0, S.W * sc, bh);
+        // walls
+        c.strokeStyle = '#c9d2f0'; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(x0 + W_MAX * sc + 6, y0); c.lineTo(x0, y0); c.lineTo(x0, y0 + bh); c.lineTo(x0 + W_MAX * sc + 6, y0 + bh); c.stroke();
+        // pump nozzle on left wall
+        c.fillStyle = S.flash > 0 ? '#4fe0c6' : '#2a3560'; c.fillRect(x0 - 22, y0 + bh * 0.45, 22, bh * 0.1);
+        // particles
+        var vref = Math.sqrt(2 * 300 / K_TEMP);
+        for (var i = 0; i < S.p.length; i++) {
+          var q = S.p[i], s = Math.hypot(q.vx, q.vy) / vref, col = s > 1.2 ? '#ff7a59' : s > 0.7 ? '#ffd84d' : '#56c8ff';
+          c.fillStyle = col; c.beginPath(); c.arc(x0 + q.x * sc, y0 + q.y * sc, Math.max(2, 3 * sc), 0, 7); c.fill();
+        }
+        // piston + handle
+        var locked = S.hold === 'V' || S.hold === 'P';
+        c.fillStyle = S.drag ? '#4fe0c6' : locked ? '#4b5680' : '#8d9bd0'; c.fillRect(px, y0 + 2, 10, bh - 4);
+        c.fillStyle = '#5a6584'; c.fillRect(px + 10, y0 + bh / 2 - 4, Math.max(10, w - px - 40), 8);
+        c.fillStyle = locked ? '#4b5680' : '#ffb547'; c.fillRect(Math.min(w - 40, px + 40), y0 + bh / 2 - 20, 14, 40);
+        // volume ruler
+        c.fillStyle = '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+        for (var L1 = 1; L1 <= 5; L1++) {
+          var rx = x0 + L1 * 100 * sc;
+          c.fillRect(rx, y0 - 10, 1, 6); c.fillText(L1 + ' L', rx, y0 - 14);
+        }
+        // gauges
+        gauge(c, w - 56, 44, 'P', S.Pmeas, 400, 'kPa', '#ff7a59');
+        gauge(c, w - 56, 140, 'T', T, 1200, 'K', '#ffd84d');
+        if (S.hold !== 'none') {
+          c.fillStyle = '#4fe0c6'; c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'left';
+          c.fillText('Holding ' + { V: 'volume', T: 'temperature', P: 'pressure' }[S.hold] + ' constant', x0, 18);
+        }
+      }
+      function gauge(c, x, y, lab, v, max, unit, col) {
+        var r = 32, a0 = Math.PI * 0.75, span = Math.PI * 1.5, f = OL.clamp(v / max, 0, 1);
+        c.fillStyle = '#141c36'; c.beginPath(); c.arc(x, y, r + 6, 0, 7); c.fill();
+        c.strokeStyle = 'rgba(147,160,196,0.3)'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, r - 4, a0, a0 + span); c.stroke();
+        c.strokeStyle = col; c.beginPath(); c.arc(x, y, r - 4, a0, a0 + span * f); c.stroke();
+        c.fillStyle = '#e6ecff'; c.font = '600 12px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+        c.fillText(v < 100 ? v.toFixed(1) : v.toFixed(0), x, y + 4);
+        c.fillStyle = '#93a0c4'; c.font = '10px system-ui, sans-serif'; c.fillText(lab + ' (' + unit + ')', x, y + r + 18);
+      }
+
+      scatter(100, 300); S.Pmeas = Pideal();
+    },
+
+    destroy: function () {}
+  });
+})();
