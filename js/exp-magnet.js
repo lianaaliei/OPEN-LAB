@@ -39,3 +39,86 @@
       ui.toggle({ label: 'Field lines', value: true, onChange: function (v) { S.showLines = v; } });
       ui.toggle({ label: 'Grid of compass needles', value: true, onChange: function (v) { S.showGrid = v; } });
       ui.toggle({ label: 'Earth’s field (≈ 50 µT, north is up)', value: false, onChange: function (v) { S.earth = v; } });
+
+      ui.group('At the compass');
+      var R = ui.readouts([
+        { key: 'B', label: '|B| total', unit: 'µT', decimals: 1 },
+        { key: 'dir', label: 'Direction', unit: '°', decimals: 0 },
+        { key: 'r', label: 'Distance to centre', unit: 'cm', decimals: 1 },
+        { key: 'bm', label: 'Magnet only', unit: 'µT', decimals: 1 }
+      ]);
+      ui.note('Direction is measured anticlockwise from the right (east) side of the screen.');
+
+      ui.group('Results');
+      ui.table({
+        filename: 'magnetic-field-results',
+        columns: [
+          { key: 's', label: 'Strength', unit: '%', decimals: 0 },
+          { key: 'r', label: 'Distance', unit: 'cm', decimals: 1 },
+          { key: 'B', label: '|B|', unit: 'µT', decimals: 1 },
+          { key: 'dir', label: 'Direction', unit: '°', decimals: 0 },
+          { key: 'earth', label: 'Earth field' }
+        ],
+        record: function () {
+          var b = field(S.cx, S.cy, true), m = field(S.cx, S.cy, false);
+          return { s: S.strength * 100, r: dist() / PX_PER_CM, B: Math.hypot(b.x, b.y), dir: dirDeg(b), earth: S.earth ? 'on' : 'off', bm: Math.hypot(m.x, m.y) };
+        }
+      });
+
+      ui.learn({
+        title: 'Magnetic fields',
+        theory: [
+          'Every magnet has a north pole and a south pole. Around it is a magnetic field: a region where other magnets and compass needles feel a force. Field lines leave the north pole and curve round to enter the south pole.',
+          { h: 'Field lines' },
+          { ul: ['Lines never cross.', 'Where lines are close together the field is strong.', 'A compass needle lines up along the field, with its north end pointing the way the lines go.'] },
+          { h: 'How strong is the field?' },
+          'This lab models the bar magnet as two poles. Far from a magnet the field falls off quickly, roughly as the cube of the distance, like a dipole:',
+          { f: 'B ≈ (μ₀ / 4π) · 2m / r³   (on the axis)' },
+          { f: 'B_total = B_magnet + B_Earth   (vectors add)' },
+          'Earth itself acts like a huge, weak magnet, about 25 to 65 µT at the surface. Turn it on and move the compass far from the magnet: the needle settles pointing north. Close to the magnet, the magnet wins.'
+        ],
+        quiz: [
+          { q: 'Outside a bar magnet, field lines run…', options: ['From S to N', 'From N to S', 'Straight out to infinity', 'In circles around the middle'], answer: 1, why: 'By convention lines leave north and enter south outside the magnet.' },
+          { q: 'You double the distance from a magnet (far away). The field becomes about…', options: ['½ as strong', '¼ as strong', '⅛ as strong', 'Twice as strong'], answer: 2, why: 'A dipole field falls off as 1/r³, and 2³ = 8.' },
+          { q: 'The north end of a compass needle points to Earth’s geographic north because…', options: ['Earth’s magnetic south pole is near geographic north', 'Opposite charges attract', 'Gravity pulls it', 'Iron is heavier at the north end'], answer: 0, why: 'Opposite poles attract, so the pole near geographic north is magnetically a south pole.' }
+        ]
+      });
+
+      /* Field model */
+      function poles() {
+        var s = S.flip ? -1 : 1, half = ML / 2 - 8;
+        return { nx: S.mx + s * half, ny: S.my, sx: S.mx - s * half, sy: S.my };
+      }
+      var Q = 260 * 70 * 70; // µT·px² per pole at 100%
+      function field(x, y, withEarth) {
+        var p = poles(), q = Q * S.strength, bx = 0, by = 0;
+        var dx = x - p.nx, dy = y - p.ny, d2 = Math.max(dx * dx + dy * dy, 64), d3 = d2 * Math.sqrt(d2);
+        bx += q * dx / d3; by += q * dy / d3;
+        dx = x - p.sx; dy = y - p.sy; d2 = Math.max(dx * dx + dy * dy, 64); d3 = d2 * Math.sqrt(d2);
+        bx -= q * dx / d3; by -= q * dy / d3;
+        if (withEarth && S.earth) by -= B_EARTH; // screen y points down, north is up
+        return { x: bx, y: by };
+      }
+      function dirDeg(b) { var a = Math.atan2(-b.y, b.x) * 180 / Math.PI; return a < 0 ? a + 360 : a; }
+      function dist() { return Math.hypot(S.cx - S.mx, S.cy - S.my); }
+
+      /* Interaction */
+      function ptr(e) { var r = cv.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      cv.cv.addEventListener('pointerdown', function (e) {
+        var p = ptr(e);
+        if (Math.hypot(p.x - S.cx, p.y - S.cy) < 38) S.drag = 'compass';
+        else if (Math.abs(p.x - S.mx) < ML / 2 + 8 && Math.abs(p.y - S.my) < MW / 2 + 10) S.drag = 'magnet';
+        else return;
+        S.off.x = (S.drag === 'compass' ? S.cx : S.mx) - p.x;
+        S.off.y = (S.drag === 'compass' ? S.cy : S.my) - p.y;
+        cv.cv.setPointerCapture(e.pointerId);
+      });
+      cv.cv.addEventListener('pointermove', function (e) {
+        if (!S.drag) return;
+        var p = ptr(e), x = OL.clamp(p.x + S.off.x, 20, cv.w - 20), y = OL.clamp(p.y + S.off.y, 20, cv.h - 20);
+        if (S.drag === 'compass') { S.cx = x; S.cy = y; } else { S.mx = x; S.my = y; }
+      });
+      function end() { S.drag = null; }
+      cv.cv.addEventListener('pointerup', end);
+      cv.cv.addEventListener('pointercancel', end);
+      cv.cv.addEventListener('dblclick', function () { S.flip = !S.flip; });
