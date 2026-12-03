@@ -86,3 +86,85 @@
           { q: 'You double the crate’s mass. The angle at which it starts to slip…', options: ['Doubles', 'Halves', 'Stays the same', 'Becomes 90°'], answer: 2, why: 'Both the pull down the slope and the maximum friction double, so mass cancels.' }
         ]
       });
+
+      /* physics */
+      function half() { return 0.25 + 0.2 * Math.cbrt(S.m / 50); }
+      function forces() {
+        var th = S.th * DEG, N = S.m * G * Math.cos(th), Wp = S.m * G * Math.sin(th), F0 = S.F - Wp;
+        S.N = N;
+        if (Math.abs(S.v) < 1e-9) {
+          if (Math.abs(F0) <= sf().us * N) { S.f = -F0; S.static = true; }
+          else { S.f = -Math.sign(F0) * sf().uk * N; S.static = false; }
+        } else { S.f = -Math.sign(S.v) * sf().uk * N; S.static = false; }
+        S.a = (F0 + S.f) / S.m;
+        if (S.static) S.a = 0;
+        // blocked at either end of the ramp
+        if ((S.s <= half() + 1e-6 && S.a < 0 && S.v <= 0) || (S.s >= RL - half() - 1e-6 && S.a > 0 && S.v >= 0)) S.a = 0;
+      }
+      function step() {
+        forces();
+        var nv = S.v + S.a * H;
+        if (S.v !== 0 && nv * S.v < 0) nv = 0; // friction stops it, never reverses it
+        S.v = nv; S.s += S.v * H; S.t += H;
+        var lo = half(), hi = RL - lo;
+        if (S.s < lo) { S.s = lo; S.v = 0; } else if (S.s > hi) { S.s = hi; S.v = 0; }
+      }
+      function reset() { S.s = 2.5; S.v = 0; S.t = 0; S.acc = 0; S.running = false; tr.setPlaying(false); S.hist = []; graph.clear(); forces(); show(); draw(); }
+      function stateText() { return S.static || (S.v === 0 && S.a === 0) ? 'At rest' : S.v > 0 || (S.v === 0 && S.a > 0) ? 'Sliding up' : 'Sliding down'; }
+      function show() {
+        R.a(S.a); R.v(S.v); R.N(S.N); R.f(Math.abs(S.f)); R.net(S.m * S.a); R.crit(Math.atan(sf().us) / DEG);
+        state.textContent = stateText() + (S.static ? ' — static friction is ' + OL.fmt(Math.abs(S.f), 1) + ' N of a possible ' + OL.fmt(sf().us * S.N, 1) + ' N.' : ' — kinetic friction μk·N = ' + OL.fmt(sf().uk * S.N, 1) + ' N.');
+      }
+
+      ui.loop(function (dt) {
+        if (S.running && !S.drag) {
+          S.acc += dt; var n = 0;
+          while (S.acc >= H && n < 100) { step(); S.acc -= H; n++; }
+          S.hist.push([S.t, S.v]); if (S.hist.length > 900) S.hist.shift();
+          if (++S.gTick % 4 === 0) {
+            var t0 = Math.max(0, S.t - 6); graph.clear();
+            S.hist.forEach(function (p) { if (p[0] >= t0) graph.add(0, p[0] - t0, p[1]); }); graph.draw();
+          }
+          show();
+        }
+        draw();
+      });
+
+      /* layout */
+      function L() {
+        var w = cv.w, h = cv.h, sc = Math.max(40, Math.min((w - 110) / 5.3, (h - 110) / 4.5));
+        return { w: w, h: h, sc: sc, ox: 50, oy: h - 56, th: S.th * DEG };
+      }
+      function onRamp(Ly, s, up) { // point at distance s along ramp, raised 'up' metres off the surface
+        var c = Math.cos(Ly.th), sn = Math.sin(Ly.th);
+        return { x: Ly.ox + (s * c - up * sn) * Ly.sc, y: Ly.oy - (s * sn + up * c) * Ly.sc };
+      }
+      function ptr(e) { var r = cv.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      cv.cv.addEventListener('pointerdown', function (e) {
+        var p = ptr(e), Ly = L(), c = onRamp(Ly, S.s, half());
+        if (Math.hypot(p.x - c.x, p.y - c.y) < half() * Ly.sc * 1.5 + 12) { S.drag = true; cv.cv.setPointerCapture(e.pointerId); }
+      });
+      cv.cv.addEventListener('pointermove', function (e) {
+        if (!S.drag) return;
+        var p = ptr(e), Ly = L(), dx = (p.x - Ly.ox) / Ly.sc, dy = (Ly.oy - p.y) / Ly.sc;
+        S.s = OL.clamp(dx * Math.cos(Ly.th) + dy * Math.sin(Ly.th), half(), RL - half()); S.v = 0; forces(); show();
+      });
+      function end() { S.drag = false; }
+      cv.cv.addEventListener('pointerup', end);
+      cv.cv.addEventListener('pointercancel', end);
+
+      /* drawing */
+      function arrow(c, x0, y0, dx, dy, col, label, dash) {
+        var len = Math.hypot(dx, dy); if (len < 3) return;
+        var x1 = x0 + dx, y1 = y0 + dy, a = Math.atan2(dy, dx);
+        c.strokeStyle = col; c.fillStyle = col; c.lineWidth = dash ? 2 : 3; if (dash) c.setLineDash([5, 4]);
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1 - Math.cos(a) * 7, y1 - Math.sin(a) * 7); c.stroke(); c.setLineDash([]);
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 - 11 * Math.cos(a - 0.4), y1 - 11 * Math.sin(a - 0.4)); c.lineTo(x1 - 11 * Math.cos(a + 0.4), y1 - 11 * Math.sin(a + 0.4)); c.fill();
+        c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText(label, x1 + Math.cos(a) * 16, y1 + Math.sin(a) * 16 + 4);
+      }
+      function draw() {
+        var c = cv.ctx, Ly = L(), w = Ly.w, h = Ly.h, su = sf();
+        var bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0e1530'); bg.addColorStop(1, '#0b1020');
+        c.fillStyle = bg; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#1b2547'; c.fillRect(0, Ly.oy, w, h - Ly.oy);
