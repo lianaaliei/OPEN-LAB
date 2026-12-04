@@ -84,3 +84,86 @@
         ],
         record: function () { return { sub: sub().label, T: TK(), P: pAtm(), ph: S.phase }; }
       });
+
+      ui.learn({
+        title: 'Solids, liquids and gases',
+        theory: [
+          'All matter is made of particles that are always moving. Temperature measures their average kinetic energy. Particles also attract each other when close and repel strongly if pushed together.',
+          { h: 'Particle forces (Lennard-Jones)' },
+          { f: 'U(r) = 4ε·[(σ/r)¹² − (σ/r)⁶]' },
+          'ε sets how strongly particles stick together and σ sets their size. Substances with a bigger ε need a higher temperature to melt and boil.',
+          { h: 'Temperature and energy' },
+          { f: 'average KE per particle ∝ k·T' },
+          { ul: ['Solid: particles vibrate around fixed spots in a regular pattern.', 'Liquid: particles stay close but slide past each other.', 'Gas: particles fly freely and hit the walls, creating pressure.', 'The triple point is where all three states can coexist; above the critical point liquid and gas become indistinguishable.'] },
+          { h: 'Phase diagram' },
+          'Lines on a phase diagram mark where two states coexist. Crossing a line (by heating, cooling or changing pressure) means a change of state, which absorbs or releases latent heat.',
+          'This lab simulates a 2D slice with simple atoms and a weak downward pull so liquids settle. Water is shown as single molecules with an effective attraction; real water also forms hydrogen bonds, which is why ice is less dense than liquid water.'
+        ],
+        quiz: [
+          { q: 'What does temperature measure at the particle level?', options: ['The number of particles', 'The average kinetic energy of the particles', 'The size of the particles', 'The total mass'], answer: 1, why: 'Hotter means faster-moving particles on average.' },
+          { q: 'Why does a gas push on the walls of its container?', options: ['Particles stick to the walls', 'Particles collide with the walls and bounce off', 'Gravity pulls them sideways', 'The walls attract them'], answer: 1, why: 'Each bounce transfers momentum; many bounces per second give a steady force: pressure.' },
+          { q: 'Above the critical temperature, squeezing a gas harder will…', options: ['Turn it into a liquid', 'Turn it into a solid immediately', 'Never produce a separate liquid', 'Lower its temperature'], answer: 2, why: 'Above the critical point there is no distinct liquid–gas boundary.' }
+        ]
+      });
+
+      /* ---- Simulation ---- */
+      function gauss() { var u = Math.random() || 1e-9, v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+      function lattice() {
+        var a = 1.12, cols = 10, row = 0, col = 0, x0 = (BW - (cols - 1) * a) / 2;
+        for (var i = 0; i < N; i++) {
+          S.x[i] = x0 + col * a + (row % 2 ? a / 2 : 0) - a / 4;
+          S.y[i] = 0.6 + row * a * 0.866;
+          if (++col >= cols) { col = 0; row++; }
+        }
+      }
+      function scatter() {
+        var g = 9, sp = (BW - 1) / g, k = 0;
+        for (var r = 0; r < g && k < N; r++) for (var c = 0; c < g && k < N; c++, k++) {
+          S.x[k] = 0.5 + sp * (c + 0.5) + (Math.random() - 0.5) * 0.3;
+          S.y[k] = 0.5 + sp * (r + 0.5) + (Math.random() - 0.5) * 0.3;
+        }
+      }
+      function thermalize(T) {
+        var mx = 0, my = 0, i;
+        for (i = 0; i < N; i++) { S.vx[i] = gauss() * Math.sqrt(T); S.vy[i] = gauss() * Math.sqrt(T); mx += S.vx[i]; my += S.vy[i]; }
+        for (i = 0; i < N; i++) { S.vx[i] -= mx / N; S.vy[i] -= my / N; }
+      }
+      function preset(kind) {
+        if (kind === 'gas') { scatter(); S.target = 1.0; }
+        else { lattice(); S.target = kind === 'solid' ? 0.2 : 0.5; }
+        thermalize(S.target); S.Tkin = S.target; S.P = 0; S.imp = 0; S.impT = 0;
+        forces(); S.cond = kind === 'gas' ? 0 : 1; classify();
+      }
+      function forces() {
+        var x = S.x, y = S.y, ax = S.ax, ay = S.ay, i, j;
+        for (i = 0; i < N; i++) { ax[i] = 0; ay[i] = -GRAV; }
+        for (i = 0; i < N; i++) {
+          var xi = x[i], yi = y[i];
+          for (j = i + 1; j < N; j++) {
+            var dx = xi - x[j], dy = yi - y[j], r2 = dx * dx + dy * dy;
+            if (r2 > RC2) continue;
+            if (r2 < 0.64) r2 = 0.64; // soften extreme overlaps so nothing explodes
+            var ir2 = 1 / r2, ir6 = ir2 * ir2 * ir2, f = 24 * ir2 * ir6 * (2 * ir6 - 1);
+            ax[i] += f * dx; ay[i] += f * dy; ax[j] -= f * dx; ay[j] -= f * dy;
+          }
+        }
+      }
+      function walls() {
+        var lo = 0.5, hx = BW - 0.5, hy = BH - 0.5;
+        for (var i = 0; i < N; i++) {
+          if (S.x[i] < lo) { S.x[i] = 2 * lo - S.x[i]; if (S.vx[i] < 0) { S.imp += -2 * S.vx[i]; S.vx[i] = -S.vx[i]; } }
+          else if (S.x[i] > hx) { S.x[i] = 2 * hx - S.x[i]; if (S.vx[i] > 0) { S.imp += 2 * S.vx[i]; S.vx[i] = -S.vx[i]; } }
+          if (S.y[i] < lo) { S.y[i] = 2 * lo - S.y[i]; if (S.vy[i] < 0) S.vy[i] = -S.vy[i]; }
+          else if (S.y[i] > hy) { S.y[i] = 2 * hy - S.y[i]; if (S.vy[i] > 0) { S.imp += 2 * S.vy[i]; S.vy[i] = -S.vy[i]; } }
+        }
+      }
+      function step() {
+        var i, h = DT;
+        for (i = 0; i < N; i++) {
+          S.vx[i] += 0.5 * h * S.ax[i]; S.vy[i] += 0.5 * h * S.ay[i];
+          S.x[i] += h * S.vx[i]; S.y[i] += h * S.vy[i];
+        }
+        walls();
+        forces();
+        var ke = 0;
+        for (i = 0; i < N; i++) {
