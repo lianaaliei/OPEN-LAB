@@ -251,3 +251,87 @@
         var r = Math.max(2.5, 0.5 * L.sc);
         for (i = 0; i < N; i++) {
           var px = L.X(S.x[i]), py = L.Y(S.y[i]);
+          if (s.water) {
+            var ang = i * 2.4 + S.frame * 0.02 * (i % 2 ? 1 : -1) * Math.min(3, S.Tkin * 3);
+            c.fillStyle = '#e6ecff';
+            c.beginPath(); c.arc(px + Math.cos(ang) * r * 0.9, py + Math.sin(ang) * r * 0.9, r * 0.45, 0, 7); c.fill();
+            c.beginPath(); c.arc(px + Math.cos(ang + 1.82) * r * 0.9, py + Math.sin(ang + 1.82) * r * 0.9, r * 0.45, 0, 7); c.fill();
+            c.fillStyle = '#ff5d6c'; c.beginPath(); c.arc(px, py, r * 0.75, 0, 7); c.fill();
+          } else {
+            var g2 = c.createRadialGradient(px - r / 3, py - r / 3, 0.5, px, py, r);
+            g2.addColorStop(0, '#ffffff'); g2.addColorStop(0.35, s.color); g2.addColorStop(1, 'rgba(0,0,0,0.6)');
+            c.fillStyle = g2; c.beginPath(); c.arc(px, py, r, 0, 7); c.fill();
+          }
+        }
+        c.font = '600 13px system-ui, sans-serif'; c.textAlign = 'left'; c.fillStyle = '#e6ecff';
+        c.fillText(s.label + ' — ' + S.phase, L.bx, L.by - 8);
+        thermometer(c, L.bx + L.side + 34, L.by + 70, L.side - 70);
+        gauge(c, L.bx + L.side + 62, L.by + 26, 24);
+      }
+      function thermometer(c, x, top, len) {
+        var s = sub(), maxK = 3 * kScale(), t = TK(), f = OL.clamp(t / maxK, 0, 1), bulb = top + len;
+        c.fillStyle = '#1a2240'; c.strokeStyle = '#93a0c4'; c.lineWidth = 1.5;
+        c.beginPath(); c.roundRect ? c.roundRect(x - 6, top, 12, len, 6) : c.rect(x - 6, top, 12, len); c.fill(); c.stroke();
+        c.beginPath(); c.arc(x, bulb + 8, 11, 0, 7); c.fillStyle = '#ff5d6c'; c.fill(); c.stroke();
+        c.fillStyle = '#ff5d6c'; c.fillRect(x - 3, top + len * (1 - f), 6, len * f + 4);
+        c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'left'; c.fillStyle = '#93a0c4';
+        [s.Tt, s.Tc].forEach(function (k, i) {
+          var yy = top + len * (1 - k / maxK); if (yy < top) return;
+          c.fillRect(x + 7, yy, 6, 1); c.fillText(i ? 'Tc' : 'Tt', x + 15, yy + 3);
+        });
+        c.fillStyle = '#e6ecff'; c.textAlign = 'center'; c.font = '600 11px ui-monospace, Menlo, monospace';
+        c.fillText(OL.fmt(t, 0) + ' K', x, bulb + 34);
+      }
+      function gauge(c, x, y, r) {
+        var p = pAtm(), max = Math.max(1, Math.pow(10, Math.ceil(Math.log10(Math.max(p, 0.01) * 1.1))));
+        c.fillStyle = '#e6ecff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+        c.strokeStyle = '#4a5a8c'; c.lineWidth = 3; c.stroke();
+        c.strokeStyle = '#0b1020'; c.lineWidth = 1;
+        for (var k = 0; k <= 10; k++) {
+          var a = Math.PI * 0.75 + (k / 10) * Math.PI * 1.5;
+          c.beginPath(); c.moveTo(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75); c.lineTo(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92); c.stroke();
+        }
+        var na = Math.PI * 0.75 + OL.clamp(p / max, 0, 1) * Math.PI * 1.5;
+        c.strokeStyle = '#ff5d6c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(na) * r * 0.8, y + Math.sin(na) * r * 0.8); c.stroke();
+        c.fillStyle = '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+        c.fillText('0–' + max + ' atm', x, y + r + 13);
+      }
+      function drawPhase() {
+        var c = pc.ctx, w = pc.w, h = pc.h, s = sub(), Lm = 34, Bm = 20, Tm = 8, Rm = 8;
+        var tMax = s.Tc * 1.4, pMin = Math.log10(s.Pt / 100), pMax = Math.log10(s.Pc * 50);
+        function X(T) { return Lm + (T / tMax) * (w - Lm - Rm); }
+        function Y(P) { return h - Bm - ((Math.log10(P) - pMin) / (pMax - pMin)) * (h - Bm - Tm); }
+        c.clearRect(0, 0, w, h);
+        c.font = '10px ui-monospace, Menlo, monospace'; c.fillStyle = '#93a0c4';
+        // regions via curves
+        c.lineWidth = 2; c.strokeStyle = '#e6ecff';
+        c.beginPath();
+        for (var T = s.Tt * 0.35; T <= s.Tc; T += s.Tc / 120) { var yy = Y(pCoex(T)); if (T === s.Tt * 0.35) c.moveTo(X(T), yy); else c.lineTo(X(T), yy); }
+        c.lineTo(X(s.Tc), Y(pCoex(s.Tc))); c.stroke();
+        c.beginPath(); c.moveTo(X(s.Tt), Y(s.Pt)); c.lineTo(X(s.Tt * (s.water ? 0.985 : 1.03)), Tm); c.stroke();
+        c.fillStyle = '#ffd84d';
+        c.beginPath(); c.arc(X(s.Tt), Y(s.Pt), 3, 0, 7); c.fill();
+        c.beginPath(); c.arc(X(s.Tc), Y(s.Pc), 3, 0, 7); c.fill();
+        c.fillStyle = 'rgba(230,236,255,0.75)'; c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText('Solid', X(s.Tt * 0.6), Y(s.Pc * 3));
+        c.fillText('Liquid', X((s.Tt + s.Tc) / 2), Y(s.Pc * 3));
+        c.fillText('Gas', X((s.Tt + s.Tc) / 2 + s.Tc * 0.15), Y(s.Pt / 10));
+        // axes
+        c.strokeStyle = 'rgba(147,160,196,0.5)'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(Lm, Tm); c.lineTo(Lm, h - Bm); c.lineTo(w - Rm, h - Bm); c.stroke();
+        c.fillStyle = '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace';
+        c.textAlign = 'center'; c.fillText('0', Lm, h - 6); c.fillText(Math.round(tMax / 2) + '', X(tMax / 2), h - 6); c.fillText('T (K)', w - 24, h - 6);
+        c.save(); c.translate(12, h / 2); c.rotate(-Math.PI / 2); c.fillText('P (log)', 0, 0); c.restore();
+        // state dot
+        var dx = X(OL.clamp(TK(), 0, tMax)), dy = OL.clamp(Y(diagramP()), Tm, h - Bm);
+        c.fillStyle = '#ff5d6c'; c.strokeStyle = '#fff'; c.lineWidth = 1.5;
+        c.beginPath(); c.arc(dx, dy, 5, 0, 7); c.fill(); c.stroke();
+      }
+
+      preset('solid');
+      void ECUT;
+    },
+
+    destroy: function () {}
+  });
+})();
