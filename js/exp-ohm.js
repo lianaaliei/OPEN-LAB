@@ -125,3 +125,45 @@
         for (i = 0; i < n; i++) {
           var d = ((i * per / n - S.phase) % per + per) % per, p = along(d, x0, y0, x1, y1);
           c.beginPath(); c.arc(p.x, p.y, 3.2, 0, 7); c.fill();
+        }
+        // current label in the middle
+        c.fillStyle = '#4fe0c6'; c.font = '700 ' + Math.round(18 * Math.max(1, base)) + 'px ui-monospace, Menlo, monospace';
+        c.fillText('I = ' + OL.fmt(I() * 1000, 1) + ' mA', (x0 + x1) / 2, (y0 + y1) / 2 + 6);
+        c.fillStyle = '#93a0c4'; c.font = '11px system-ui, sans-serif';
+        c.fillText('blue dots = electrons (flow opposite to conventional current)', (x0 + x1) / 2, (y0 + y1) / 2 + 26);
+      }
+      function along(d, x0, y0, x1, y1) { // clockwise from top-left
+        var W = x1 - x0, Hh = y1 - y0;
+        if (d < W) return { x: x0 + d, y: y0 }; d -= W;
+        if (d < Hh) return { x: x1, y: y0 + d }; d -= Hh;
+        if (d < W) return { x: x1 - d, y: y1 }; d -= W;
+        return { x: x0, y: y1 - d };
+      }
+      function drawGraph() {
+        if (!gc) return;
+        var c = gc.ctx, w = gc.w, h = gc.h, L = 40, B = 22, T = 10, Rr = 10;
+        c.clearRect(0, 0, w, h);
+        var ymax = 9 / S.R * 1000;
+        S.pts.forEach(function (p) { ymax = Math.max(ymax, p.I); });
+        ymax = nice(ymax);
+        function X(v) { return L + v / 9 * (w - L - Rr); }
+        function Y(v) { return h - B - v / ymax * (h - B - T); }
+        c.strokeStyle = 'rgba(147,160,196,0.18)'; c.lineWidth = 1; c.fillStyle = '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace';
+        for (var i = 0; i <= 4; i++) {
+          var yy = Y(ymax * i / 4); c.beginPath(); c.moveTo(L, yy); c.lineTo(w - Rr, yy); c.stroke();
+          c.textAlign = 'right'; c.fillText(OL.fmt(ymax * i / 4, ymax >= 40 ? 0 : 1), L - 4, yy + 3);
+        }
+        c.textAlign = 'center';
+        for (i = 0; i <= 9; i += 3) c.fillText(i + '', X(i), h - 8);
+        c.textAlign = 'right'; c.fillText('V (V)', w - Rr, h - B - 4); c.textAlign = 'left'; c.fillText('I (mA)', L + 4, T + 8);
+        c.strokeStyle = '#ff6fae'; c.lineWidth = 2; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(9), Y(9 / S.R * 1000)); c.stroke();
+        S.pts.forEach(function (p) { c.fillStyle = p.R === S.R ? '#ffb547' : 'rgba(147,160,196,0.7)'; c.beginPath(); c.arc(X(p.V), Y(p.I), 3.5, 0, 7); c.fill(); });
+        c.fillStyle = '#4fe0c6'; c.beginPath(); c.arc(X(S.V), Y(I() * 1000), 5, 0, 7); c.fill();
+      }
+      function nice(v) { var e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; }
+
+      show(); draw();
+    },
+    destroy: function () {}
+  });
+})();
