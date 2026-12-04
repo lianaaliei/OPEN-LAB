@@ -167,3 +167,87 @@
         forces();
         var ke = 0;
         for (i = 0; i < N; i++) {
+          S.vx[i] += 0.5 * h * S.ax[i]; S.vy[i] += 0.5 * h * S.ay[i];
+          ke += S.vx[i] * S.vx[i] + S.vy[i] * S.vy[i];
+        }
+        // 2D: KE = N·kT  →  T = Σv² / (2N)
+        var T = Math.max(1e-6, ke / (2 * N));
+        var lam = Math.sqrt(OL.clamp(1 + (h / TAU) * (S.target / T - 1), 0.8, 1.25));
+        for (i = 0; i < N; i++) { S.vx[i] *= lam; S.vy[i] *= lam; }
+        S.Tkin = T * lam * lam;
+        S.impT += h;
+      }
+      function classify() {
+        // fraction of particles with 3+ close neighbours = condensed
+        var c = 0;
+        for (var i = 0; i < N; i++) {
+          var n = 0;
+          for (var j = 0; j < N && n < 3; j++) {
+            if (i === j) continue;
+            var dx = S.x[i] - S.x[j], dy = S.y[i] - S.y[j];
+            if (dx * dx + dy * dy < 2.1) n++;
+          }
+          if (n >= 3) c++;
+        }
+        S.cond = c / N;
+        var t = TK(), s = sub();
+        S.phase = S.cond > 0.45 ? (t < s.Tt ? 'Solid' : t < s.Tc ? 'Liquid' : 'Gas') : 'Gas';
+      }
+      // coexistence pressure (kPa): Clausius–Clapeyron style line through triple and critical points
+      function pCoex(T) {
+        var s = sub(), b = Math.log(s.Pc / s.Pt) / (1 / s.Tt - 1 / s.Tc);
+        if (T < s.Tt) b *= 1.25; // sublimation curve is steeper
+        return s.Pt * Math.exp(-b * (1 / Math.max(T, 1) - 1 / s.Tt));
+      }
+      function pKPa() { return (S.P / 0.12) * sub().Pc * 0.35; }
+      function pAtm() { return pKPa() / 101.325; }
+      function diagramP() {
+        var t = TK(), s = sub();
+        if (S.phase !== 'Gas') return pCoex(Math.min(t, s.Tc)) * 1.5;
+        var p = Math.max(pKPa(), s.Pt / 50);
+        return t < s.Tc ? Math.min(p, pCoex(t) / 1.5) : p;
+      }
+
+      ui.loop(function (dt) {
+        if (S.running) {
+          S.target = OL.clamp(S.target + S.heat * dt * 0.45, 0.03, 3);
+          for (var k = 0; k < SUB; k++) step();
+          if (S.impT > 1.5) {
+            var p = S.imp / (S.impT * (BW + 2 * BH));
+            S.P = S.P ? S.P * 0.6 + p * 0.4 : p; S.imp = 0; S.impT = 0;
+          }
+          if (++S.frame % 12 === 0) classify();
+        }
+        var t = TK();
+        R.T(t); R.C(t - 273.15); R.P(pAtm()); R.ph(S.phase);
+        draw(); if (S.frame % 3 === 0) drawPhase();
+      });
+
+      /* ---- Drawing ---- */
+      function layout() {
+        var w = cv.w, h = cv.h, side = Math.min(h - 90, w - 150), sc = side / BW;
+        var bx = Math.max(16, (w - side - 120) / 2), by = Math.max(20, (h - side) / 2 - 10);
+        return { bx: bx, by: by, side: side, sc: sc, X: function (x) { return bx + x * sc; }, Y: function (y) { return by + side - y * sc; } };
+      }
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h, L = layout(), s = sub(), i;
+        c.fillStyle = '#0b1020'; c.fillRect(0, 0, w, h);
+        // burner / freezer under the box
+        var bot = L.by + L.side;
+        if (Math.abs(S.heat) > 0.02) {
+          var gr = c.createRadialGradient(L.bx + L.side / 2, bot + 30, 5, L.bx + L.side / 2, bot + 30, L.side * 0.6);
+          var a = Math.abs(S.heat) * 0.6;
+          gr.addColorStop(0, S.heat > 0 ? 'rgba(255,110,60,' + a + ')' : 'rgba(110,190,255,' + a + ')');
+          gr.addColorStop(1, 'rgba(0,0,0,0)');
+          c.fillStyle = gr; c.fillRect(L.bx - 40, bot - L.side * 0.3, L.side + 80, L.side * 0.3 + 60);
+        }
+        c.fillStyle = '#1a2240'; c.fillRect(L.bx - 10, bot + 4, L.side + 20, 22);
+        c.fillStyle = S.heat > 0.02 ? '#ff7a59' : S.heat < -0.02 ? '#56c8ff' : '#2a3560';
+        for (i = 0; i < 6; i++) c.fillRect(L.bx + (i + 0.5) * L.side / 6 - 10, bot + 10, 20, 8);
+        // box
+        c.fillStyle = 'rgba(20,28,54,0.8)'; c.fillRect(L.bx, L.by, L.side, L.side);
+        c.strokeStyle = '#4a5a8c'; c.lineWidth = 3; c.strokeRect(L.bx - 1.5, L.by - 1.5, L.side + 3, L.side + 3);
+        // particles
+        var r = Math.max(2.5, 0.5 * L.sc);
+        for (i = 0; i < N; i++) {
+          var px = L.X(S.x[i]), py = L.Y(S.y[i]);
