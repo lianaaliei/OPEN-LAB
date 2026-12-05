@@ -224,3 +224,90 @@
         }
         draw();
       });
+
+      function collectSector() {
+        var k = orbit(); if (!k || !k.T) return;
+        var dtS = k.T / 12;
+        if (!S.sec.length || S.t - S.secT >= dtS) { S.sec.push([]); S.secT = S.t; if (S.sec.length > 12) S.sec.shift(); }
+        S.sec[S.sec.length - 1].push([k.rx, k.ry]);
+      }
+
+      /* View */
+      function view() { var sc = SCENES[S.scene]; return { cx: cv.w / 2, cy: cv.h / 2, k: Math.min(cv.w, cv.h) / sc.span }; }
+      function drawPos(b) { // world coords used for drawing (Moon offset exaggerated in 3-body view)
+        if (S.scene === 'sem' && b.name === 'Moon') { var e = find('Earth'); return [e.x + (b.x - e.x) * EXAG, e.y + (b.y - e.y) * EXAG]; }
+        return [b.x, b.y];
+      }
+      function scr(p, V) { return { x: V.cx + p[0] * V.k, y: V.cy - p[1] * V.k }; }
+      function arrowScale(b) { // px per (AU/yr)
+        var V = view();
+        if (S.scene === 'em') return 0.08 * V.k / V_MOON;
+        if (b.name === 'Moon') return 0.06 * V.k / V_MOON;
+        return 0.24 * V.k / (2 * Math.PI);
+      }
+      function relVel(b) { if (S.scene === 'sem' && b.name === 'Moon') { var e = find('Earth'); return [b.vx - e.vx, b.vy - e.vy]; } return [b.vx, b.vy]; }
+      function movable(b) { return b !== S.bodies[0]; }
+      function tip(b) { var V = view(), s = scr(drawPos(b), V), v = relVel(b), k = arrowScale(b); return { x: s.x + v[0] * k, y: s.y - v[1] * k }; }
+
+      function ptr(e) { var r = cv.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+      cv.cv.addEventListener('pointerdown', function (e) {
+        var p = ptr(e), V = view(), hit = null;
+        S.bodies.forEach(function (b) {
+          if (!movable(b)) return;
+          var t = tip(b); if (S.arrows && Math.hypot(p.x - t.x, p.y - t.y) < 14) hit = { b: b, kind: 'v' };
+        });
+        if (!hit) S.bodies.forEach(function (b) {
+          if (!movable(b)) return;
+          var s = scr(drawPos(b), V); if (Math.hypot(p.x - s.x, p.y - s.y) < b.rad + 12) hit = { b: b, kind: 'x' };
+        });
+        if (!hit) return;
+        S.drag = hit; cv.cv.setPointerCapture(e.pointerId);
+        if (S.crashed) { S.crashed = false; banner.hide(); }
+      });
+      cv.cv.addEventListener('pointermove', function (e) {
+        if (!S.drag) return;
+        var p = ptr(e), V = view(), b = S.drag.b, e2 = find('Earth'), m = find('Moon');
+        if (S.drag.kind === 'v') {
+          var s = scr(drawPos(b), V), k = arrowScale(b), vx = (p.x - s.x) / k, vy = -(p.y - s.y) / k;
+          if (S.scene === 'sem' && b.name === 'Moon') { vx += e2.vx; vy += e2.vy; }
+          var dvx = vx - b.vx, dvy = vy - b.vy;
+          b.vx = vx; b.vy = vy;
+          if (S.scene === 'sem' && b.name === 'Earth' && m) { m.vx += dvx; m.vy += dvy; }
+        } else {
+          var wx = (p.x - V.cx) / V.k, wy = -(p.y - V.cy) / V.k;
+          if (S.scene === 'sem' && b.name === 'Moon') { b.x = e2.x + (wx - e2.x) / EXAG; b.y = e2.y + (wy - e2.y) / EXAG; }
+          else {
+            var dx = wx - b.x, dy = wy - b.y; b.x = wx; b.y = wy;
+            if (S.scene === 'sem' && b.name === 'Earth' && m) { m.x += dx; m.y += dy; }
+          }
+        }
+        zeroMomentum();
+        S.bodies.forEach(function (q) { q.path = []; });
+        resetKep(); show();
+      });
+      function end() { S.drag = null; }
+      cv.cv.addEventListener('pointerup', end);
+      cv.cv.addEventListener('pointercancel', end);
+
+      /* Drawing */
+      var stars = [];
+      for (var si = 0; si < 140; si++) stars.push([Math.random(), Math.random(), Math.random() * 1.2 + 0.3]);
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h, V = view(), i;
+        c.fillStyle = '#060914'; c.fillRect(0, 0, w, h);
+        stars.forEach(function (s) { c.fillStyle = 'rgba(230,236,255,' + (0.25 + s[2] * 0.3) + ')'; c.fillRect(s[0] * w, s[1] * h, s[2], s[2]); });
+        if (S.grid) {
+          var unit = S.scene === 'em' ? 0.001 : 0.5, gstep = unit * V.k;
+          c.strokeStyle = 'rgba(147,160,196,0.08)'; c.lineWidth = 1;
+          for (i = V.cx % gstep; i < w; i += gstep) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, h); c.stroke(); }
+          for (i = V.cy % gstep; i < h; i += gstep) { c.beginPath(); c.moveTo(0, i); c.lineTo(w, i); c.stroke(); }
+          c.fillStyle = '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'left';
+          c.fillText('grid: ' + unit + ' AU' + (S.scene === 'em' ? ' (149 600 km)' : ''), 12, h - 12);
+        }
+        if (S.sectors && S.sec.length) {
+          var P = pair(), ps = scr(drawPos(P[0]), V);
+          S.sec.forEach(function (sg, j) {
+            if (sg.length < 2) return;
+            c.fillStyle = j % 2 ? 'rgba(79,224,198,0.22)' : 'rgba(255,216,77,0.22)';
+            c.beginPath(); c.moveTo(ps.x, ps.y);
+            sg.forEach(function (q) { c.lineTo(ps.x + q[0] * V.k, ps.y - q[1] * V.k); });
