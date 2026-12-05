@@ -198,3 +198,75 @@
         S.amp = Math.max(1, Math.round(Math.abs(a) / DEG)); sAmp.set(S.amp);
         RW.ang(a / DEG); draw();
       }
+
+      /* Drawing */
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h, Ly = layout(), b = bobPos(Ly), r = bobR(Ly);
+        var bg = c.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#0e1530'); bg.addColorStop(1, '#0b1020');
+        c.fillStyle = bg; c.fillRect(0, 0, w, h);
+        // ceiling mount
+        c.fillStyle = '#2a3560'; c.fillRect(Ly.px - 70, Ly.py - 16, 140, 10);
+        c.strokeStyle = 'rgba(147,160,196,0.35)'; c.lineWidth = 1;
+        for (var k = -70; k < 70; k += 10) { c.beginPath(); c.moveTo(Ly.px + k, Ly.py - 16); c.lineTo(Ly.px + k + 8, Ly.py - 24); c.stroke(); }
+        // protractor
+        var pr = Math.min(S.L * Ly.sc, 120);
+        c.strokeStyle = 'rgba(147,160,196,0.25)'; c.beginPath(); c.arc(Ly.px, Ly.py, pr, 0, Math.PI); c.stroke();
+        c.setLineDash([4, 5]); c.beginPath(); c.moveTo(Ly.px, Ly.py); c.lineTo(Ly.px, Ly.py + S.L * Ly.sc + r + 10); c.stroke(); c.setLineDash([]);
+        for (var d = -90; d <= 90; d += 10) {
+          var a = d * DEG, t1 = d % 30 === 0 ? 10 : 5;
+          c.beginPath(); c.moveTo(Ly.px + Math.sin(a) * pr, Ly.py + Math.cos(a) * pr);
+          c.lineTo(Ly.px + Math.sin(a) * (pr - t1), Ly.py + Math.cos(a) * (pr - t1)); c.stroke();
+        }
+        // amplitude marks
+        c.strokeStyle = 'rgba(255,181,71,0.5)'; c.setLineDash([2, 4]);
+        [-1, 1].forEach(function (sg) {
+          var aa = sg * S.amp * DEG;
+          c.beginPath(); c.moveTo(Ly.px, Ly.py); c.lineTo(Ly.px + Math.sin(aa) * S.L * Ly.sc, Ly.py + Math.cos(aa) * S.L * Ly.sc); c.stroke();
+        });
+        c.setLineDash([]);
+        // angle arc
+        c.strokeStyle = '#4fe0c6'; c.lineWidth = 2; c.beginPath();
+        var ar = Math.min(40, pr * 0.5);
+        c.arc(Ly.px, Ly.py, ar, Math.PI / 2, Math.PI / 2 - S.th, S.th > 0); c.stroke();
+        c.fillStyle = '#4fe0c6'; c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'left';
+        c.fillText(OL.fmt(S.th / DEG, 1) + '°', Ly.px + 8, Ly.py + ar + 16);
+        // string
+        c.strokeStyle = '#c9d2f0'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(Ly.px, Ly.py); c.lineTo(b.x, b.y); c.stroke();
+        c.fillStyle = '#e6ecff'; c.beginPath(); c.arc(Ly.px, Ly.py, 4, 0, 7); c.fill();
+        // bob
+        var grd = c.createRadialGradient(b.x - r / 3, b.y - r / 3, 1, b.x, b.y, r);
+        grd.addColorStop(0, '#ffe2a8'); grd.addColorStop(0.5, '#ffb547'); grd.addColorStop(1, '#8a5310');
+        c.fillStyle = grd; c.beginPath(); c.arc(b.x, b.y, r, 0, 7); c.fill();
+        if (S.dragging) { c.strokeStyle = '#4fe0c6'; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, r + 6, 0, 7); c.stroke(); }
+        c.fillStyle = '#1a1206'; c.font = '600 10px system-ui, sans-serif'; c.textAlign = 'center';
+        if (r > 13) c.fillText(OL.fmt(S.m, 1) + ' kg', b.x, b.y + 3);
+        // length label
+        c.fillStyle = 'rgba(230,236,255,0.7)'; c.font = '12px ui-monospace, Menlo, monospace'; c.textAlign = 'right';
+        c.fillText('L = ' + OL.fmt(S.L) + ' m', w - 14, 22);
+        c.fillText('g = ' + WORLDS[S.world].g + ' m/s² (' + WORLDS[S.world].label + ')', w - 14, 40);
+        energyBars(c, h);
+      }
+      function energyBars(c, h) {
+        var ke = KE(), pe = PE(), th = S.thermal, tot = Math.max(1e-9, S.E0, ke + pe + th);
+        var x = 16, top = 30, bh = Math.min(170, h - 90), bw = 18, gap = 10;
+        c.fillStyle = 'rgba(20,28,54,0.85)'; c.fillRect(x - 8, top - 22, 4 * (bw + gap) + 8, bh + 52);
+        c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'left'; c.fillStyle = '#93a0c4';
+        c.fillText('Energy', x, top - 8);
+        [['KE', ke, '#4fe0c6'], ['PE', pe, '#5b9bff'], ['Th', th, '#ff7a59'], ['Tot', ke + pe + th, '#e6ecff']].forEach(function (e, i) {
+          var bx = x + i * (bw + gap), v = OL.clamp(e[1] / tot, 0, 1) * bh;
+          c.fillStyle = 'rgba(147,160,196,0.12)'; c.fillRect(bx, top, bw, bh);
+          c.fillStyle = e[2]; c.fillRect(bx, top + bh - v, bw, v);
+          c.fillStyle = '#93a0c4'; c.textAlign = 'center'; c.font = '10px system-ui, sans-serif';
+          c.fillText(e[0], bx + bw / 2, top + bh + 14);
+          c.fillText(e[1] < 10 ? e[1].toFixed(2) : e[1].toFixed(1), bx + bw / 2, top + bh + 26);
+        });
+      }
+
+      release(S.amp * DEG);
+      draw();
+    },
+
+    destroy: function () {}
+  });
+})();
