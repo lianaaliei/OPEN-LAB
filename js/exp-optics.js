@@ -206,3 +206,86 @@
           if ((o.lens && dir[0] < 0) || (!o.lens && dir[0] > 0)) { dir[0] = -dir[0]; dir[1] = -dir[1]; }
           var n = Math.hypot(dir[0], dir[1]) || 1;
           var end = [H[0] + (dir[0] / n) * big, H[1] + (dir[1] / n) * big];
+          line(c, L, H, end, false);
+          arrowHead(c, L, H, dir);
+          c.globalAlpha = 1;
+        });
+      }
+      function line(c, L, a, b, dashed) {
+        c.setLineDash(dashed ? [5, 5] : []);
+        c.beginPath(); c.moveTo(L.X(a[0]), L.Y(a[1])); c.lineTo(L.X(b[0]), L.Y(b[1])); c.stroke();
+        c.setLineDash([]);
+      }
+      function arrowHead(c, L, H, dir) {
+        var n = Math.hypot(dir[0], dir[1]) || 1, ux = dir[0] / n, uy = -dir[1] / n;
+        var x = L.X(H[0]) + ux * 46, y = L.Y(H[1]) + uy * 46;
+        c.fillStyle = c.strokeStyle; c.beginPath();
+        c.moveTo(x + ux * 7, y + uy * 7); c.lineTo(x - uy * 4, y + ux * 4); c.lineTo(x + uy * 4, y - ux * 4); c.fill();
+      }
+      function drawElement(c, L, E) {
+        var X = L.ex, hh = Math.min(L.sc * 26, cv.h * 0.42), top = L.ay - hh, bot = L.ay + hh;
+        if (E.lens) {
+          var bulge = 12 * E.sign;
+          c.fillStyle = 'rgba(120,190,255,0.22)'; c.strokeStyle = '#8fd0ff'; c.lineWidth = 2;
+          c.beginPath();
+          if (E.sign > 0) {
+            c.moveTo(X, top); c.quadraticCurveTo(X + bulge * 2, L.ay, X, bot); c.quadraticCurveTo(X - bulge * 2, L.ay, X, top);
+          } else {
+            var t = 10;
+            c.moveTo(X - t, top); c.lineTo(X + t, top); c.quadraticCurveTo(X + t + bulge * 2, L.ay, X + t, bot);
+            c.lineTo(X - t, bot); c.quadraticCurveTo(X - t - bulge * 2, L.ay, X - t, top);
+          }
+          c.fill(); c.stroke();
+        } else {
+          var curve = E.sign * 14; // concave: edges lean toward the light (left)
+          c.strokeStyle = '#d8e2ff'; c.lineWidth = 3; c.beginPath();
+          c.moveTo(X - curve, top); c.quadraticCurveTo(X + curve, L.ay, X - curve, bot); c.stroke();
+          // hatching on the back
+          c.strokeStyle = 'rgba(147,160,196,0.6)'; c.lineWidth = 1;
+          for (var y = top + 6; y < bot; y += 9) {
+            var tt = (y - top) / (bot - top), xm = (1 - tt) * (1 - tt) * (X - curve) + 2 * tt * (1 - tt) * (X + curve) + tt * tt * (X - curve);
+            c.beginPath(); c.moveTo(xm + 2, y); c.lineTo(xm + 10, y - 7); c.stroke();
+          }
+        }
+      }
+      // arrow or candle; hPx signed (negative = inverted); ghost = virtual image
+      function drawThing(c, x, base, hPx, ghost) {
+        if (!isFinite(hPx) || Math.abs(hPx) < 0.5) return;
+        c.save(); c.translate(x, base); c.scale(1, hPx < 0 ? -1 : 1);
+        var hh = Math.min(Math.abs(hPx), 4000), solid = !ghost;
+        c.lineWidth = 2.5; c.setLineDash(ghost ? [5, 4] : []);
+        c.globalAlpha = ghost ? 0.85 : 1;
+        if (S.obj === 'arrow') {
+          var col = ghost ? '#b98bff' : '#ff5d6c', hw = Math.max(5, Math.min(12, hh * 0.25));
+          c.strokeStyle = col; c.fillStyle = col;
+          c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -hh + hw); c.stroke();
+          c.beginPath(); c.moveTo(0, -hh); c.lineTo(-hw * 0.8, -hh + hw * 1.3); c.lineTo(hw * 0.8, -hh + hw * 1.3); c.closePath();
+          if (solid) c.fill(); else c.stroke();
+        } else {
+          var bw = Math.max(5, Math.min(18, hh * 0.22)), bodyH = hh * 0.68, fl = hh - bodyH;
+          c.strokeStyle = ghost ? '#b98bff' : '#f3e6c8'; c.fillStyle = '#f3e6c8';
+          c.beginPath(); c.rect(-bw / 2, -bodyH, bw, bodyH); if (solid) c.fill(); c.stroke();
+          c.strokeStyle = ghost ? '#b98bff' : '#333'; c.lineWidth = 1.5;
+          c.beginPath(); c.moveTo(0, -bodyH); c.lineTo(0, -bodyH - fl * 0.18); c.stroke();
+          var fy = -bodyH - fl * 0.55;
+          if (solid) {
+            var gr = c.createRadialGradient(0, fy + fl * 0.15, 1, 0, fy, fl * 0.5);
+            gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, '#ffb547'); gr.addColorStop(1, 'rgba(255,93,60,0.1)');
+            c.fillStyle = gr;
+          }
+          c.strokeStyle = ghost ? '#b98bff' : '#ffb547'; c.lineWidth = 2;
+          c.beginPath(); c.moveTo(0, -hh);
+          c.quadraticCurveTo(bw * 0.7, fy + fl * 0.2, 0, -bodyH - fl * 0.12);
+          c.quadraticCurveTo(-bw * 0.7, fy + fl * 0.2, 0, -hh);
+          if (solid) c.fill(); else c.stroke();
+        }
+        c.restore();
+      }
+
+      update();
+      void sH;
+    },
+
+    destroy: function () {}
+  });
+})();
