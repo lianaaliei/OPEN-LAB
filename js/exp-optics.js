@@ -142,3 +142,67 @@
         if (S.drag === 'tip') { S.ho = Math.round(OL.clamp((L.ay - p.y) / L.sc, 3, 20) * 2) / 2; sH.set(S.ho); }
         update();
       }
+
+      /* Drawing */
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h, L = layout(), o = optics(), E = ELEMENTS[S.el];
+        c.fillStyle = '#0b1020'; c.fillRect(0, 0, w, h);
+        // bench grid every 10 cm
+        c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+        for (var x = -200; x <= 200; x += 10) {
+          var X = L.X(x); if (X < 0 || X > w) continue;
+          c.strokeStyle = x === 0 ? 'rgba(147,160,196,0.18)' : 'rgba(147,160,196,0.07)';
+          c.beginPath(); c.moveTo(X, 0); c.lineTo(X, h); c.stroke();
+          if (x % 20 === 0) { c.fillStyle = 'rgba(147,160,196,0.55)'; c.fillText(String(x), X, h - 8); }
+        }
+        c.fillStyle = 'rgba(147,160,196,0.55)'; c.textAlign = 'right'; c.fillText('cm', w - 6, h - 20);
+        // optical axis
+        c.strokeStyle = 'rgba(230,236,255,0.45)'; c.lineWidth = 1; c.setLineDash([8, 4, 2, 4]);
+        c.beginPath(); c.moveTo(0, L.ay); c.lineTo(w, L.ay); c.stroke(); c.setLineDash([]);
+        if (S.showF && E.sign !== 0) focalMarks(c, L, o);
+        drawRays(c, L, o);
+        drawElement(c, L, E);
+        drawThing(c, L.X(-S.d), L.ay, S.ho * L.sc, false);
+        if (!o.inf) drawThing(c, L.X(o.xi), L.ay, o.hi * L.sc, !o.real);
+        // labels
+        c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'left'; c.fillStyle = '#e6ecff';
+        c.fillText(E.label + (E.sign ? '  f = ' + OL.fmt(o.f, 0) + ' cm' : ''), 12, 20);
+        c.fillStyle = o.inf ? '#93a0c4' : o.real ? '#4fe0c6' : '#b98bff';
+        c.fillText('Image: ' + o.desc, 12, 38);
+      }
+      function focalMarks(c, L, o) {
+        var f = Math.abs(o.f), pts = o.lens ? [[-f, 'F'], [f, 'F′'], [-2 * f, '2F'], [2 * f, '2F′']] : [[-o.f, 'F'], [-2 * o.f, 'C']];
+        c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center';
+        pts.forEach(function (p) {
+          var X = L.X(p[0]);
+          c.fillStyle = p[1].indexOf('F') === 0 ? '#ffd84d' : 'rgba(255,216,77,0.55)';
+          c.beginPath(); c.arc(X, L.ay, 3.5, 0, 7); c.fill();
+          c.fillText(p[1], X, L.ay + 18);
+        });
+      }
+      function drawRays(c, L, o) {
+        var P = [-S.d, S.ho], hits;
+        if (o.lens) hits = [S.ho, 0, Math.abs(S.d - o.f) > 0.3 ? -o.f * S.ho / (S.d - o.f) : null];
+        else if (o.f === Infinity) hits = [S.ho, 0, S.ho / 2];
+        else hits = [S.ho, 0, Math.abs(S.d - o.f) > 0.3 ? -o.f * S.ho / (S.d - o.f) : null];
+        var big = 4000;
+        hits.forEach(function (yk, i) {
+          if (yk == null || Math.abs(yk) > 60) return;
+          var col = RAY_COLORS[i], H = [0, yk], dir;
+          c.strokeStyle = col; c.lineWidth = 1.6; c.globalAlpha = 0.95;
+          // incoming
+          line(c, L, P, H, false);
+          // for lens focal ray when object is inside F, show the construction line back to F
+          if (i === 2 && o.f !== Infinity && S.d < o.f) { c.globalAlpha = 0.45; line(c, L, [-o.f, 0], P, true); c.globalAlpha = 0.95; }
+          if (o.inf) {
+            dir = o.lens ? [S.d, -S.ho] : [-S.d, -S.ho];
+          } else if (o.real) {
+            dir = [o.xi - H[0], o.hi - H[1]];
+          } else {
+            dir = [H[0] - o.xi, H[1] - o.hi];
+            c.globalAlpha = 0.5; line(c, L, [o.xi, o.hi], H, true); c.globalAlpha = 0.95;
+          }
+          // make sure outgoing light travels the right way (right for lenses, left for mirrors)
+          if ((o.lens && dir[0] < 0) || (!o.lens && dir[0] > 0)) { dir[0] = -dir[0]; dir[1] = -dir[1]; }
+          var n = Math.hypot(dir[0], dir[1]) || 1;
+          var end = [H[0] + (dir[0] / n) * big, H[1] + (dir[1] / n) * big];
