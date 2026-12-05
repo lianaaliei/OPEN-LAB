@@ -147,3 +147,80 @@
         return S.scene === 'em' ? [find('Earth'), find('Moon')] : [find('Sun'), find('Earth')];
       }
       function resetKep() { var p = pair(); S.kep = { ang: 0, last: Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x), t0: S.t, T: null }; S.sec = []; S.secT = S.t; }
+
+      /* Physics */
+      function accel(X) {
+        var n = S.bodies.length, A = new Float64Array(2 * n), i, j;
+        for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+          var dx = X[2 * j] - X[2 * i], dy = X[2 * j + 1] - X[2 * i + 1], d2 = dx * dx + dy * dy + 1e-14, inv = G / (d2 * Math.sqrt(d2));
+          A[2 * i] += S.bodies[j].m * dx * inv; A[2 * i + 1] += S.bodies[j].m * dy * inv;
+          A[2 * j] -= S.bodies[i].m * dx * inv; A[2 * j + 1] -= S.bodies[i].m * dy * inv;
+        }
+        return A;
+      }
+      function pack() { var X = [], V = []; S.bodies.forEach(function (b) { X.push(b.x, b.y); V.push(b.vx, b.vy); }); return [new Float64Array(X), new Float64Array(V)]; }
+      function unpack(X, V) { S.bodies.forEach(function (b, i) { b.x = X[2 * i]; b.y = X[2 * i + 1]; b.vx = V[2 * i]; b.vy = V[2 * i + 1]; }); }
+      function add(a, b, k) { var r = new Float64Array(a.length); for (var i = 0; i < a.length; i++) r[i] = a[i] + b[i] * k; return r; }
+      function step(h) {
+        var P = pack(), X = P[0], V = P[1], i;
+        if (S.integ === 'verlet') {
+          var A0 = accel(X), X1 = new Float64Array(X.length);
+          for (i = 0; i < X.length; i++) X1[i] = X[i] + V[i] * h + 0.5 * A0[i] * h * h;
+          var A1 = accel(X1);
+          for (i = 0; i < V.length; i++) V[i] += 0.5 * (A0[i] + A1[i]) * h;
+          unpack(X1, V);
+        } else {
+          var k1x = V, k1v = accel(X);
+          var k2x = add(V, k1v, h / 2), k2v = accel(add(X, k1x, h / 2));
+          var k3x = add(V, k2v, h / 2), k3v = accel(add(X, k2x, h / 2));
+          var k4x = add(V, k3v, h), k4v = accel(add(X, k3x, h));
+          var Xn = new Float64Array(X.length), Vn = new Float64Array(V.length);
+          for (i = 0; i < X.length; i++) {
+            Xn[i] = X[i] + h / 6 * (k1x[i] + 2 * k2x[i] + 2 * k3x[i] + k4x[i]);
+            Vn[i] = V[i] + h / 6 * (k1v[i] + 2 * k2v[i] + 2 * k3v[i] + k4v[i]);
+          }
+          unpack(Xn, Vn);
+        }
+        S.t += h;
+        trackKepler();
+        checkCrash();
+      }
+      function trackKepler() {
+        var p = pair(), a = Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x), d = a - S.kep.last;
+        if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI;
+        S.kep.ang += d; S.kep.last = a;
+        if (Math.abs(S.kep.ang) >= 2 * Math.PI) { S.kep.T = S.t - S.kep.t0; S.kep.t0 = S.t; S.kep.ang -= 2 * Math.PI * Math.sign(S.kep.ang); }
+      }
+      function checkCrash() {
+        var s = find('Sun'), e = find('Earth'), m = find('Moon'), msg = null;
+        if (s && e && Math.hypot(e.x - s.x, e.y - s.y) < 0.02) msg = 'Earth crashed into the Sun!';
+        if (e && m && Math.hypot(m.x - e.x, m.y - e.y) < 6e-5) msg = 'The Moon crashed into Earth!';
+        if (msg) { S.crashed = true; S.running = false; tr.setPlaying(false); banner.show(msg + ' Press Reset.'); }
+      }
+      function orbit(which) {
+        var p = which === 'moon' ? [find('Earth'), find('Moon')] : pair();
+        if (!p[0] || !p[1]) return null;
+        var mu = G * (p[0].m + p[1].m), rx = p[1].x - p[0].x, ry = p[1].y - p[0].y, vx = p[1].vx - p[0].vx, vy = p[1].vy - p[0].vy;
+        var r = Math.hypot(rx, ry), v2 = vx * vx + vy * vy, eps = v2 / 2 - mu / r, hh = rx * vy - ry * vx;
+        var a = -mu / (2 * eps), e = Math.sqrt(Math.max(0, 1 + 2 * eps * hh * hh / (mu * mu)));
+        return { r: r, v: Math.sqrt(v2), a: a, e: e, T: a > 0 ? 2 * Math.PI * Math.sqrt(a * a * a / mu) : null, bound: eps < 0, rx: rx, ry: ry };
+      }
+      function show() {
+        var k = orbit(), em = S.scene === 'em';
+        R.t(em ? S.t * 365.25 : S.t, em ? 'd' : 'yr');
+        R.Tm(S.kep.T == null ? '—' : OL.fmt(S.kep.T * 365.25, 1));
+        if (!k) return;
+        R.Tk(k.T ? k.T * 365.25 : '—'); R.a(k.bound ? (em ? OL.fmt(k.a, 5) : OL.fmt(k.a, 3)) : 'unbound');
+        R.e(k.e); R.k3(k.T ? k.T * k.T / Math.pow(k.a, 3) : '—'); R.r(em ? OL.fmt(k.r, 5) : OL.fmt(k.r, 3)); R.v(k.v * AU_KM / YR_S);
+      }
+
+      ui.loop(function (dt) {
+        if (S.running && !S.drag) {
+          var sc = SCENES[S.scene], simDt = dt * sc.rate * S.speed, n = Math.ceil(simDt / sc.h), h = simDt / Math.max(1, n);
+          for (var i = 0; i < n && S.running; i++) step(h);
+          if (S.frame++ % 2 === 0) S.bodies.forEach(function (b) { var p = drawPos(b); b.path.push(p); if (b.path.length > 2500) b.path.shift(); });
+          if (S.sectors) collectSector();
+          if (S.frame % 6 === 0) show();
+        }
+        draw();
+      });
