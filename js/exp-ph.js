@@ -94,3 +94,72 @@
         if (S.gn === 0 || Math.abs(S.V - S.lastV) >= 0.004) { S.gn++; S.lastV = S.V; if (S.gn < 600) { G.add(0, S.V, pH); G.draw(); } }
         draw();
       }
+
+      ui.loop(function (dt) {
+        if (S.tap && dt > 0) addWater(0.02 * dt);
+        if (S.pour > 0) { S.pour -= dt; draw(); }
+      });
+
+      /* drawing */
+      function draw() {
+        var c = cv.ctx, w = cv.w, h = cv.h, hh = H(), pH = -Math.log10(hh), narrow = w < 560;
+        c.fillStyle = '#0a0f1f'; c.fillRect(0, 0, w, h);
+        var stripH = 54, top = 30, bh = Math.min(h - stripH - top - 70, (narrow ? w * 0.5 : w * 0.3) * 1.2), bw = bh / 1.2;
+        var bx = narrow ? 24 : w * 0.07, by = top + 40, base = by + bh;
+        // tap & pouring water
+        c.fillStyle = '#5c6478'; c.fillRect(bx + bw * 0.2, top, 46, 12); c.fillRect(bx + bw * 0.2 + 34, top + 12, 12, 14);
+        if (S.pour > 0 || S.tap) { c.fillStyle = 'rgba(160,210,255,0.7)'; c.fillRect(bx + bw * 0.2 + 37, top + 26, 6, base - top - 26 - (S.V / VMAX) * bh * 0.95); }
+        // liquid
+        var lh = (S.V / VMAX) * bh * 0.95, liq = S.indicator ? indicator(pH) : S.sol.col;
+        c.fillStyle = liq; c.globalAlpha = 0.85; c.fillRect(bx + 3, base - lh, bw - 6, lh - 3); c.globalAlpha = 1;
+        c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(bx + 3, base - lh, bw - 6, 3);
+        // glass & graduations
+        c.strokeStyle = 'rgba(230,236,255,0.8)'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(bx - 6, by - 4); c.lineTo(bx, by); c.lineTo(bx, base); c.lineTo(bx + bw, base); c.lineTo(bx + bw, by); c.stroke();
+        c.fillStyle = '#93a0c4'; c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'left'; c.lineWidth = 1;
+        for (var v = 0.2; v <= VMAX + 1e-9; v += 0.2) { var gy = base - (v / VMAX) * bh * 0.95; c.beginPath(); c.moveTo(bx + bw - 14, gy); c.lineTo(bx + bw, gy); c.stroke(); c.fillText(v.toFixed(1) + ' L', bx + bw + 4, gy + 3); }
+        c.fillStyle = '#e6ecff'; c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(S.sol.name + (S.V > S.V0 + 1e-6 ? ' + water' : ''), bx + bw / 2, base + 18);
+        // pH meter with probe
+        var mx = bx + bw * 0.62, mw = 92, mxb = narrow ? bx + bw + 46 : bx + bw + 60, myb = by + 10;
+        c.strokeStyle = '#93a0c4'; c.lineWidth = 2; c.beginPath(); c.moveTo(mxb, myb + 40); c.quadraticCurveTo(mx + 10, myb - 30, mx, by + 10); c.lineTo(mx, base - 12); c.stroke();
+        c.fillStyle = '#c8d0e6'; c.fillRect(mx - 3, base - 30, 6, 22);
+        c.fillStyle = '#1b2547'; c.strokeStyle = '#34437a'; c.fillRect(mxb, myb, mw, 64); c.strokeRect(mxb, myb, mw, 64);
+        c.fillStyle = '#0b1a12'; c.fillRect(mxb + 8, myb + 8, mw - 16, 32);
+        c.fillStyle = '#5be38b'; c.font = '600 20px ui-monospace, Menlo, monospace'; c.fillText(pH.toFixed(2), mxb + mw / 2, myb + 32);
+        c.fillStyle = '#93a0c4'; c.font = '10px system-ui, sans-serif'; c.fillText('pH meter', mxb + mw / 2, myb + 56);
+        // log-scale bars
+        var gx0 = narrow ? mxb : mxb + mw + 40, gx1 = w - 20, gy0 = myb + (narrow ? 84 : 0), gy1 = base;
+        if (gx1 - gx0 > 120) logBars(c, gx0, gy0, gx1, gy1, hh);
+        // pH strip
+        var sx0 = 20, sx1 = w - 20, sy = h - stripH + 6, cw = (sx1 - sx0) / 15;
+        for (var i = 0; i <= 14; i++) { c.fillStyle = UI_COL[i]; c.fillRect(sx0 + i * cw, sy, cw + 0.5, 18); c.fillStyle = '#e6ecff'; c.font = '10px ui-monospace, Menlo, monospace'; c.fillText(i, sx0 + (i + 0.5) * cw, sy + 32); }
+        var px = sx0 + (pH + 0.5) * cw;
+        c.fillStyle = '#fff'; c.beginPath(); c.moveTo(px, sy - 2); c.lineTo(px - 6, sy - 12); c.lineTo(px + 6, sy - 12); c.fill();
+        c.fillStyle = '#93a0c4'; c.textAlign = 'left'; c.fillText('← more acidic', sx0, sy - 6); c.textAlign = 'right'; c.fillText('more basic →', sx1, sy - 6);
+        c.textAlign = 'left'; c.fillStyle = 'rgba(230,236,255,0.8)'; c.font = '12px ui-monospace, Menlo, monospace'; c.fillText('pH = −log[H₃O⁺] = ' + pH.toFixed(2), 12, 18);
+      }
+      function logBars(c, x0, y0, x1, y1, hh) {
+        var oh = KW / hh, L = x0 + 40, bw = Math.min(46, (x1 - L) / 5);
+        function Y(conc) { return y1 - (OL.clamp(Math.log10(conc), -14, 0) + 14) / 14 * (y1 - y0 - 18); }
+        c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'right'; c.strokeStyle = 'rgba(147,160,196,0.18)'; c.lineWidth = 1;
+        for (var e = 0; e >= -14; e -= 2) { var y = Y(Math.pow(10, e)); c.beginPath(); c.moveTo(L, y); c.lineTo(x1, y); c.stroke(); c.fillStyle = '#93a0c4'; c.fillText('10' + (e === 0 ? '⁰' : '⁻' + String(-e).split('').map(function (d) { return '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]; }).join('')), L - 4, y + 3); }
+        var bx1 = L + bw * 0.6, bx2 = bx1 + bw * 1.6;
+        c.fillStyle = '#ff6b6b'; c.fillRect(bx1, Y(hh), bw, y1 - Y(hh));
+        c.fillStyle = '#5b9bff'; c.fillRect(bx2, Y(oh), bw, y1 - Y(oh));
+        c.textAlign = 'center'; c.fillStyle = '#e6ecff'; c.fillText('H₃O⁺', bx1 + bw / 2, y1 + 14); c.fillText('OH⁻', bx2 + bw / 2, y1 + 14);
+        c.fillStyle = '#93a0c4'; c.textAlign = 'left'; c.fillText('mol/L (log scale)', L, y0 + 8);
+        var px = bx2 + bw * 1.5, pw = x1 - px;
+        if (pw > 60) { // particle sketch: share of each ion among 40 dots, on a log-compressed ratio
+          var r = Math.log10(hh / oh) / 14, nH = Math.round(20 + 20 * r), k = 0;
+          for (var j = 0; j < 40; j++) {
+            var cx = px + 10 + (j % 5) * Math.min(18, pw / 6), cy = y0 + 30 + Math.floor(j / 5) * 18;
+            c.fillStyle = j < nH ? '#ff6b6b' : '#5b9bff'; c.beginPath(); c.arc(cx, cy, 5, 0, 7); c.fill(); k++;
+          }
+          c.fillStyle = '#93a0c4'; c.fillText('ion mix (log-compressed)', px, y0 + 8);
+        }
+      }
+
+      fill();
+    },
+    destroy: function () {}
+  });
+})();
