@@ -217,3 +217,89 @@
         }
         draw();
       });
+
+      /* ---- Drawing ---- */
+      function layout() {
+        var w = cv.w, h = cv.h;
+        var tx0 = w * 0.16, tx1 = w * 0.86, ty = h * 0.5, th = Math.min(h * 0.3, 170);
+        return { w: w, h: h, tx0: tx0, tx1: tx1, ty: ty, th: th, cx: tx0 + 26, ax: tx1 - 26, lamp: { x: w * 0.5, y: Math.max(40, ty - th / 2 - 90) }, wy: Math.min(h - 40, ty + th / 2 + 70) };
+      }
+      function draw() {
+        if (!cv) return;
+        var c = cv.ctx, L = layout(), o = phys(), col = wavelengthRGB(S.lam), m = METALS[S.metal];
+        c.fillStyle = '#0b1020'; c.fillRect(0, 0, L.w, L.h);
+        var top = L.ty - L.th / 2, bot = L.ty + L.th / 2;
+        // circuit wires
+        c.strokeStyle = '#7c88ad'; c.lineWidth = 2.5;
+        c.beginPath(); c.moveTo(L.cx - 6, bot); c.lineTo(L.cx - 6, L.wy); c.lineTo(L.ax + 6, L.wy); c.lineTo(L.ax + 6, bot); c.stroke();
+        battery(c, L.w * 0.38, L.wy);
+        ammeter(c, L.w * 0.66, L.wy, o.I);
+        // glass tube
+        c.fillStyle = 'rgba(140,180,255,0.06)'; c.strokeStyle = 'rgba(180,205,255,0.55)'; c.lineWidth = 2;
+        c.beginPath();
+        if (c.roundRect) c.roundRect(L.tx0, top - 18, L.tx1 - L.tx0, L.th + 36, 40); else c.rect(L.tx0, top - 18, L.tx1 - L.tx0, L.th + 36);
+        c.fill(); c.stroke();
+        c.fillStyle = 'rgba(147,160,196,0.7)'; c.font = '11px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText('vacuum', (L.tx0 + L.tx1) / 2, bot + 12);
+        // light beam from lamp to cathode
+        var beamA = S.inten / 100 * (S.lam < 380 || S.lam > 750 ? 0.25 : 0.4);
+        c.fillStyle = rgba(col, beamA);
+        c.beginPath(); c.moveTo(L.lamp.x - 18, L.lamp.y + 10); c.lineTo(L.lamp.x + 18, L.lamp.y + 10); c.lineTo(L.cx + 8, bot - 6); c.lineTo(L.cx + 8, top + 6); c.closePath(); c.fill();
+        S.photons.forEach(function (p) {
+          var sx = L.lamp.x + (p.s - 0.5) * 30, sy = L.lamp.y + 10, ex = L.cx + 8, ey = top + 6 + p.s * (L.th - 12);
+          var x = sx + (ex - sx) * p.t, y = sy + (ey - sy) * p.t;
+          c.fillStyle = rgba(col, 0.95); c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill();
+        });
+        lamp(c, L.lamp.x, L.lamp.y, col);
+        // plates
+        c.fillStyle = m.color; c.fillRect(L.cx - 8, top, 12, L.th);
+        c.fillStyle = '#7c88ad'; c.fillRect(L.ax - 4, top, 12, L.th);
+        c.fillStyle = '#e6ecff'; c.font = '600 11px system-ui, sans-serif';
+        c.fillText(m.label, L.cx - 2, top - 26); c.fillText('Collector', L.ax + 2, top - 26);
+        // electrons
+        var gap = L.ax - 4 - (L.cx + 4);
+        S.e.forEach(function (e) {
+          var x = L.cx + 4 + e.x * gap, y = top + e.y * L.th;
+          c.fillStyle = '#5b9bff'; c.beginPath(); c.arc(x, y, 3.2, 0, 7); c.fill();
+          c.fillStyle = '#e6ecff'; c.fillRect(x - 1.6, y - 0.5, 3.2, 1);
+        });
+        // banner
+        c.font = '600 13px system-ui, sans-serif'; c.textAlign = 'left';
+        if (!o.emits) { c.fillStyle = '#ff7a59'; c.fillText('No electrons: photon energy ' + OL.fmt(o.E) + ' eV < work function ' + m.phi + ' eV', 14, 22); }
+        else { c.fillStyle = '#4fe0c6'; c.fillText('KEmax = ' + OL.fmt(o.E) + ' − ' + m.phi + ' = ' + OL.fmt(o.kemax) + ' eV', 14, 22); }
+      }
+      function lamp(c, x, y, col) {
+        c.fillStyle = '#2a3560'; c.fillRect(x - 26, y - 26, 52, 30);
+        c.fillStyle = '#3a4880'; c.fillRect(x - 30, y - 30, 60, 8);
+        c.fillStyle = rgba(col, 0.3 + 0.7 * S.inten / 100); c.fillRect(x - 20, y + 2, 40, 8);
+        c.fillStyle = '#93a0c4'; c.font = '600 11px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+        c.fillText(S.lam + ' nm', x, y - 9);
+      }
+      function battery(c, x, y) {
+        c.fillStyle = '#0b1020'; c.fillRect(x - 18, y - 16, 36, 32);
+        var pos = S.V >= 0; // positive: right-hand (collector) side is +
+        c.strokeStyle = '#e6ecff'; c.lineWidth = 2;
+        var xl = x - 6, xs = x + 6;
+        c.beginPath(); c.moveTo(pos ? xs : xl, y - 14); c.lineTo(pos ? xs : xl, y + 14); c.stroke();
+        c.lineWidth = 4; c.beginPath(); c.moveTo(pos ? xl : xs, y - 7); c.lineTo(pos ? xl : xs, y + 7); c.stroke();
+        c.fillStyle = '#ffb547'; c.font = '600 12px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
+        c.fillText((S.V > 0 ? '+' : '') + OL.fmt(S.V) + ' V', x, y + 32);
+        c.fillStyle = '#93a0c4'; c.font = '10px system-ui'; c.fillText('+', pos ? xs + 8 : xl - 8, y - 12);
+      }
+      function ammeter(c, x, y, I) {
+        var r = 24;
+        c.fillStyle = '#e6ecff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+        c.strokeStyle = '#4a5a8c'; c.lineWidth = 3; c.stroke();
+        var a = Math.PI * 1.2 + OL.clamp(I / ISAT, 0, 1) * Math.PI * 0.6;
+        c.strokeStyle = '#ff5d6c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y + 8); c.lineTo(x + Math.cos(a) * r * 0.85, y + 8 + Math.sin(a) * r * 0.85); c.stroke();
+        c.fillStyle = '#0b1020'; c.font = '700 12px system-ui'; c.textAlign = 'center'; c.fillText('A', x, y + 16);
+        c.fillStyle = '#4fe0c6'; c.font = '600 12px ui-monospace, Menlo, monospace';
+        c.fillText(OL.fmt(I, 3) + ' µA', x, y + r + 18);
+      }
+
+      update();
+    },
+
+    destroy: function () {}
+  });
+})();
