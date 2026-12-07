@@ -59,3 +59,91 @@
           { q: 'Doubling the concentration of A (same T) will…', options: ['Have no effect', 'Increase the collision rate, so the reaction goes faster', 'Lower the activation energy', 'Stop the reaction'], answer: 1, why: 'More particles per volume means more collisions per second.' }
         ]
       });
+
+      function kT() { return KT300 * S.T / 300; }
+      function Ea() { return S.cat ? EA_CAT : EA; }
+      function layout() {
+        var w = cv.w, h = cv.h, wide = w > 620;
+        S.box = wide ? { x: 12, y: 34, w: w * 0.6 - 18, h: h - 46 } : { x: 10, y: 34, w: w - 20, h: h * 0.58 - 40 };
+        S.dia = wide ? { x: w * 0.6 + 10, y: 34, w: w * 0.4 - 22, h: h - 46 } : { x: 10, y: h * 0.58 + 6, w: w - 20, h: h * 0.42 - 16 };
+        S.p.forEach(function (p) { p.x = OL.clamp(p.x, S.box.x + p.r, S.box.x + S.box.w - p.r); p.y = OL.clamp(p.y, S.box.y + p.r, S.box.y + S.box.h - p.r); });
+      }
+      function gauss() { return Math.sqrt(-2 * Math.log(Math.random() + 1e-12)) * Math.cos(2 * Math.PI * Math.random()); }
+      function make(type, x, y) {
+        var t = TYPES[type], s = Math.sqrt(kT() / t.m);
+        return { type: type, r: t.r, m: t.m, x: x, y: y, vx: gauss() * s, vy: gauss() * s, ang: Math.random() * 6.28, spin: (Math.random() - 0.5) * 4 };
+      }
+      function seed() {
+        if (!S.box) layout();
+        S.p = []; S.t = 0; S.done = 0; S.hits = 0; S.good = 0; S.recent = []; S.half = NaN; S.gT = 0; S.gn = 0; G.clear();
+        var list = []; for (var i = 0; i < S.nA; i++) list.push('A'); for (i = 0; i < S.nBC; i++) list.push('BC');
+        list.forEach(function (type) {
+          var r = TYPES[type].r, x, y, ok = false;
+          for (var k = 0; k < 60 && !ok; k++) {
+            x = S.box.x + r + Math.random() * (S.box.w - 2 * r); y = S.box.y + r + Math.random() * (S.box.h - 2 * r);
+            ok = S.p.every(function (q) { return Math.hypot(q.x - x, q.y - y) > q.r + r + 1; });
+          }
+          S.p.push(make(type, x, y));
+        });
+        G.add(0, 0, S.nA); G.add(1, 0, 0); draw();
+      }
+
+      function step(dt) {
+        var b = S.box, P = S.p, i, j;
+        P.forEach(function (p) {
+          p.x += p.vx * dt; p.y += p.vy * dt; p.ang += p.spin * dt;
+          if (p.x < b.x + p.r) { p.x = b.x + p.r; p.vx = Math.abs(p.vx); } if (p.x > b.x + b.w - p.r) { p.x = b.x + b.w - p.r; p.vx = -Math.abs(p.vx); }
+          if (p.y < b.y + p.r) { p.y = b.y + p.r; p.vy = Math.abs(p.vy); } if (p.y > b.y + b.h - p.r) { p.y = b.y + b.h - p.r; p.vy = -Math.abs(p.vy); }
+        });
+        for (i = 0; i < P.length; i++) for (j = i + 1; j < P.length; j++) {
+          var p = P[i], q = P[j], dx = q.x - p.x, dy = q.y - p.y, rr = p.r + q.r, d2 = dx * dx + dy * dy;
+          if (d2 >= rr * rr || d2 === 0) continue;
+          var d = Math.sqrt(d2), nx = dx / d, ny = dy / d, vn = (p.vx - q.vx) * nx + (p.vy - q.vy) * ny;
+          if (vn <= 0) continue;
+          var mu = p.m * q.m / (p.m + q.m);
+          if ((p.type === 'A' && q.type === 'BC') || (p.type === 'BC' && q.type === 'A')) {
+            S.hits++;
+            if (0.5 * mu * vn * vn > Ea()) { react(p.type === 'A' ? p : q, p.type === 'A' ? q : p); S.good++; continue; }
+          }
+          var J = 2 * mu * vn;
+          p.vx -= J / p.m * nx; p.vy -= J / p.m * ny; q.vx += J / q.m * nx; q.vy += J / q.m * ny;
+          var ov = (rr - d) / 2; p.x -= nx * ov; p.y -= ny * ov; q.x += nx * ov; q.y += ny * ov;
+        }
+        // water bath thermostat
+        var ke = 0; P.forEach(function (p) { ke += 0.5 * p.m * (p.vx * p.vx + p.vy * p.vy); });
+        var target = kT() * P.length, f = ke > 0 ? Math.sqrt(1 + (target / ke - 1) * Math.min(1, dt * 2)) : 1;
+        P.forEach(function (p) { p.vx *= f; p.vy *= f; });
+      }
+      function react(a, bc) {
+        // AB takes the A+B centre, C flies off; momentum conserved
+        var px = a.m * a.vx + bc.m * bc.vx, py = a.m * a.vy + bc.m * bc.vy;
+        a.type = 'AB'; a.r = TYPES.AB.r; a.m = 2; a.x = (a.x + bc.x) / 2; a.y = (a.y + bc.y) / 2;
+        bc.type = 'C'; bc.r = TYPES.C.r; bc.m = 1;
+        var ux = bc.x - a.x, uy = bc.y - a.y, ud = Math.hypot(ux, uy) || 1, kick = Math.sqrt(kT() / 1) * 0.8;
+        bc.x = a.x + ux / ud * 16; bc.y = a.y + uy / ud * 16;
+        bc.vx = px / 3 + ux / ud * kick; bc.vy = py / 3 + uy / ud * kick;
+        a.vx = (px - bc.vx) / 2; a.vy = (py - bc.vy) / 2;
+        a.flash = 0.5;
+        S.done++; S.recent.push(S.t);
+        if (!isFinite(S.half) && S.done >= Math.min(S.nA, S.nBC) / 2) S.half = S.t;
+      }
+
+      ui.loop(function (dt) {
+        if (S.running && dt > 0) {
+          for (var k = 0; k < 3; k++) step(dt / 3);
+          S.t += dt; S.gT += dt;
+          S.recent = S.recent.filter(function (t) { return t > S.t - 2; });
+          if (S.gT > 0.25 && S.gn < 700) { S.gT = 0; S.gn++; G.add(0, S.t, S.nA - S.done); G.add(1, S.t, S.done); G.draw(); }
+          S.p.forEach(function (p) { if (p.flash) p.flash = Math.max(0, p.flash - dt); });
+        }
+        R.rate(S.recent.length / Math.min(2, Math.max(0.25, S.t))); R.pct(100 * S.done / S.nA); R.eff(S.hits ? 100 * S.good / S.hits : 0);
+        R.ea(Ea() / kT()); R.half(isFinite(S.half) ? S.half : '—'); R.t(S.t);
+        draw();
+      });
+
+      /* drawing */
+      function atom(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, 7); c.fill(); }
+      function draw() {
+        if (!S.box) return;
+        var c = cv.ctx, w = cv.w, h = cv.h, b = S.box;
+        c.fillStyle = '#0a0f1f'; c.fillRect(0, 0, w, h);
