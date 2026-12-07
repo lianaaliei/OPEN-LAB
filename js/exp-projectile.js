@@ -243,3 +243,84 @@
           g.fillStyle = 'rgba(230,236,255,0.65)'; g.textAlign = 'right'; g.fillText(fmtN(gy), L.L - 8, Y + 4);
         }
         // ground
+        g.fillStyle = pl.ground; g.fillRect(0, L.gy, w, h - L.gy);
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, L.gy + 4, w, h - L.gy);
+        // tower
+        if (S.p.height > 0) {
+          var tx = L.X(0), ty = L.Y(S.p.height);
+          g.fillStyle = '#5a5f73'; g.fillRect(tx - 22, ty, 44, L.gy - ty);
+          g.strokeStyle = '#3c4052'; g.lineWidth = 1;
+          for (var b = ty + 10; b < L.gy; b += 10) { g.beginPath(); g.moveTo(tx - 22, b); g.lineTo(tx + 22, b); g.stroke(); }
+        }
+        // old traces
+        S.traces.forEach(function (t, i) {
+          var alpha = 0.25 + (0.45 * (i + 1)) / S.traces.length;
+          dotsPath(g, L, t.pts, 'rgba(255,181,71,' + alpha.toFixed(2) + ')', t.time);
+          var lx = L.X(t.range);
+          g.fillStyle = 'rgba(255,181,71,' + alpha.toFixed(2) + ')'; g.beginPath(); g.arc(lx, L.gy, 4, 0, 7); g.fill();
+        });
+        // aim preview (dashed) when not flying
+        if (!S.running) {
+          g.setLineDash([4, 6]); g.strokeStyle = 'rgba(79,224,198,0.45)'; g.lineWidth = 1.5; g.beginPath();
+          var P = S.sim.pts, lim = Math.min(P.length, Math.ceil(P.length * 0.35));
+          for (var k = 0; k < lim; k++) { var q = P[k]; if (k) g.lineTo(L.X(q[1]), L.Y(q[2])); else g.moveTo(L.X(q[1]), L.Y(q[2])); }
+          g.stroke(); g.setLineDash([]);
+        }
+        // current flight
+        if (S.flight) {
+          dotsPath(g, L, S.flight.pts, '#4fe0c6', S.t);
+          var c = sample(S.flight, S.t), bx = L.X(c[1]), by = L.Y(c[2]);
+          if (S.t >= S.flight.time) {
+            g.strokeStyle = '#4fe0c6'; g.setLineDash([3, 4]); g.beginPath();
+            g.moveTo(L.X(S.flight.maxX), L.Y(S.flight.maxH)); g.lineTo(L.X(S.flight.maxX), L.gy); g.stroke(); g.setLineDash([]);
+            label(g, 'H ' + OL.fmt(S.flight.maxH) + ' m', L.X(S.flight.maxX), L.Y(S.flight.maxH) - 12);
+            label(g, 'R ' + OL.fmt(S.flight.range) + ' m', bx, L.gy - 16);
+          }
+          var r = Math.max(4, RADIUS * L.sc);
+          var grd = g.createRadialGradient(bx - r / 3, by - r / 3, 1, bx, by, r);
+          grd.addColorStop(0, '#9aa3b8'); grd.addColorStop(1, '#1d2233');
+          g.fillStyle = grd; g.beginPath(); g.arc(bx, by - (c[2] <= 0 ? r : 0), r, 0, 7); g.fill();
+        }
+        drawCannon(g, L);
+      }
+      function dotsPath(g, L, pts, color, tMax) {
+        g.fillStyle = color;
+        var next = 0;
+        for (var i = 0; i < pts.length; i++) {
+          if (pts[i][0] > tMax) break;
+          if (pts[i][0] >= next) { g.beginPath(); g.arc(L.X(pts[i][1]), L.Y(pts[i][2]), 2, 0, 7); g.fill(); next = pts[i][0] + Math.max(0.03, S.view.xm / 3000); }
+        }
+      }
+      function label(g, text, x, y) {
+        g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'center';
+        var tw = g.measureText(text).width + 12;
+        g.fillStyle = 'rgba(11,16,32,0.85)'; g.fillRect(x - tw / 2, y - 11, tw, 20);
+        g.fillStyle = '#e6ecff'; g.fillText(text, x, y + 3);
+      }
+      function drawCannon(g, L) {
+        var cx = L.X(0), cy = L.Y(S.p.height), a = (S.p.angle * Math.PI) / 180;
+        g.save(); g.translate(cx, cy - 14); g.rotate(-a);
+        var bg = g.createLinearGradient(0, -10, 0, 10);
+        bg.addColorStop(0, '#5b6278'); bg.addColorStop(0.5, '#2a2f40'); bg.addColorStop(1, '#151925');
+        g.fillStyle = bg; g.beginPath();
+        g.moveTo(-10, -11); g.lineTo(46, -8); g.lineTo(46, 8); g.lineTo(-10, 11); g.arc(-10, 0, 11, Math.PI / 2, -Math.PI / 2); g.fill();
+        g.fillStyle = '#4fe0c6'; g.fillRect(40, -9, 6, 18);
+        g.restore();
+        // carriage and wheel
+        g.fillStyle = '#6b4a2b'; g.beginPath(); g.moveTo(cx - 20, cy); g.lineTo(cx + 18, cy); g.lineTo(cx + 6, cy - 16); g.lineTo(cx - 14, cy - 16); g.fill();
+        g.strokeStyle = '#c9a46a'; g.lineWidth = 3; g.beginPath(); g.arc(cx - 4, cy - 8, 8, 0, 7); g.stroke();
+        g.fillStyle = '#c9a46a'; g.beginPath(); g.arc(cx - 4, cy - 8, 2.5, 0, 7); g.fill();
+        // angle arc
+        g.strokeStyle = 'rgba(79,224,198,0.6)'; g.lineWidth = 1.5; g.beginPath(); g.arc(cx, cy - 14, 60, -a, 0); g.stroke();
+        g.fillStyle = '#4fe0c6'; g.font = '600 12px system-ui, sans-serif'; g.textAlign = 'left';
+        g.fillText(S.p.angle + '°', cx + 64, cy - 18);
+      }
+      function fmtN(v) { return v >= 100 ? v.toFixed(0) : v >= 10 ? (+v.toFixed(1)).toString() : (+v.toFixed(2)).toString(); }
+
+      changed();
+      void sSpeed;
+    },
+
+    destroy: function () { state = null; }
+  });
+})();
