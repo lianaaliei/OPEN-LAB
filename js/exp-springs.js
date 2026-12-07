@@ -142,3 +142,78 @@
         return { x: 20 + gap * (i + 0.5), y: Ly.trayY };
       }
       function ptr(e) { var r = cv.cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+      cv.cv.addEventListener('pointerdown', function (e) {
+        var p = ptr(e), Ly = L();
+        if (S.hung) {
+          var sz = wSize(S.hung.g), hy = hookY(Ly) + 10;
+          if (Math.abs(p.x - Ly.sx) < sz.w / 2 + 16 && p.y > hy - 12 && p.y < hy + sz.h + 16) {
+            S.drag = { hung: true, x: p.x, y: p.y, oy: p.y - hookY(Ly) }; cv.cv.setPointerCapture(e.pointerId); return;
+          }
+        }
+        WEIGHTS.forEach(function (wt, i) {
+          if (S.drag || wt === S.hung) return;
+          var tp = trayPos(Ly, i), sz = wSize(wt.g);
+          if (Math.abs(p.x - tp.x) < sz.w / 2 + 10 && Math.abs(p.y - (tp.y - sz.h / 2)) < sz.h / 2 + 14) {
+            S.drag = { wt: wt, x: p.x, y: p.y }; cv.cv.setPointerCapture(e.pointerId);
+          }
+        });
+      });
+      cv.cv.addEventListener('pointermove', function (e) {
+        if (!S.drag) return;
+        var p = ptr(e), Ly = L(); S.drag.x = p.x; S.drag.y = p.y;
+        if (S.drag.hung) { S.y = OL.clamp((p.y - S.drag.oy - Ly.top - Ly.L0) / Ly.sc, 0, MAXY); S.v = 0; show(); }
+      });
+      function end() {
+        var d = S.drag; if (!d) return; S.drag = null;
+        var Ly = L();
+        if (d.hung) {
+          if (Math.abs(d.x - Ly.sx) > 110) { S.hung = null; S.y = 0; }
+          S.v = 0; restart(); return;
+        }
+        if (Math.abs(d.x - Ly.sx) < 70 && Math.abs(d.y - hookY(Ly)) < 110) {
+          S.hung = d.wt; S.v = 0; restart(); OL.toast((d.wt.mystery ? 'Mystery mass' : d.wt.label) + ' hung on the spring');
+        }
+      }
+      cv.cv.addEventListener('pointerup', end);
+      cv.cv.addEventListener('pointercancel', end);
+
+      /* drawing */
+      function drawWeight(c, x, y, wt, lift) { // x centre, y = top of hook loop
+        var sz = wSize(wt.g), top = y + 10;
+        c.strokeStyle = '#c9d2f0'; c.lineWidth = 2; c.beginPath(); c.arc(x, y + 5, 5, Math.PI, 0); c.lineTo(x + 5, top); c.moveTo(x - 5, y + 5); c.lineTo(x - 5, top); c.stroke();
+        var gr = c.createLinearGradient(x - sz.w / 2, 0, x + sz.w / 2, 0);
+        if (wt.mystery) { gr.addColorStop(0, '#5a2f8a'); gr.addColorStop(0.5, '#b98bff'); gr.addColorStop(1, '#4a2470'); }
+        else { gr.addColorStop(0, '#6b7593'); gr.addColorStop(0.5, '#d6dcf0'); gr.addColorStop(1, '#5b6480'); }
+        c.fillStyle = gr; c.fillRect(x - sz.w / 2, top, sz.w, sz.h);
+        c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x - sz.w / 2, top + sz.h * 0.3, sz.w, 2);
+        c.fillStyle = wt.mystery ? '#fff' : '#141c36'; c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText(wt.label, x, top + sz.h * 0.72);
+        if (lift) { c.strokeStyle = '#4fe0c6'; c.lineWidth = 2; c.strokeRect(x - sz.w / 2 - 4, top - 4, sz.w + 8, sz.h + 8); }
+        return top + sz.h;
+      }
+      function draw() {
+        var c = cv.ctx, Ly = L(), w = Ly.w, h = Ly.h, hy = hookY(Ly);
+        var bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#0e1530'); bg.addColorStop(1, '#0b1020');
+        c.fillStyle = bg; c.fillRect(0, 0, w, h);
+        // support
+        c.fillStyle = '#2a3560'; c.fillRect(Ly.sx - 80, Ly.top - 14, 160, 12);
+        c.strokeStyle = 'rgba(147,160,196,0.35)'; c.lineWidth = 1;
+        for (var k = -80; k < 80; k += 10) { c.beginPath(); c.moveTo(Ly.sx + k, Ly.top - 14); c.lineTo(Ly.sx + k + 8, Ly.top - 22); c.stroke(); }
+        // ruler (0 at the natural hook position)
+        var rx = Ly.sx + 70, r0 = Ly.top + Ly.L0;
+        if (S.ruler) {
+          c.fillStyle = 'rgba(255,216,77,0.13)'; c.fillRect(rx, r0 - 8, 34, MAXY * Ly.sc + 16);
+          c.strokeStyle = '#ffd84d'; c.fillStyle = '#ffd84d'; c.font = '10px ui-monospace, Menlo, monospace'; c.textAlign = 'left';
+          for (var cm = 0; cm <= MAXY * 100; cm++) {
+            var yy = r0 + cm / 100 * Ly.sc, len = cm % 10 === 0 ? 12 : cm % 5 === 0 ? 8 : 4;
+            c.globalAlpha = cm % 5 === 0 ? 0.9 : 0.45; c.beginPath(); c.moveTo(rx, yy); c.lineTo(rx + len, yy); c.stroke();
+            if (cm % 10 === 0) c.fillText(cm + '', rx + 14, yy + 3);
+          }
+          c.globalAlpha = 1; c.fillText('cm', rx + 2, r0 - 12);
+          // pointer from hook to ruler
+          c.strokeStyle = 'rgba(79,224,198,0.7)'; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(Ly.sx + 8, hy); c.lineTo(rx, hy); c.stroke(); c.setLineDash([]);
+        }
+        // equilibrium line
+        if (S.eqLine && S.hung) {
+          var ey = r0 + yEq() * Ly.sc;
