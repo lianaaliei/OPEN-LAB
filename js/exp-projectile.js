@@ -89,3 +89,85 @@
       });
       ui.toggle({ label: 'Air resistance', value: false, onChange: function (v) { S.p.drag = v; changed(); } });
       ui.note('Cannonball: 4 kg, 16 cm across. The Moon has no air, so drag does nothing there.');
+
+      ui.group('Measurements');
+      var R = ui.readouts([
+        { key: 'range', label: 'Range', unit: 'm' },
+        { key: 'maxH', label: 'Max height', unit: 'm' },
+        { key: 'time', label: 'Flight time', unit: 's' },
+        { key: 'v', label: 'Speed now', unit: 'm/s' },
+        { key: 'x', label: 'x now', unit: 'm' },
+        { key: 'y', label: 'y now', unit: 'm' }
+      ]);
+      ui.group('Height vs time');
+      var graph = ui.graph({ series: [{ color: '#4fe0c6' }], xLabel: 't (s)', yLabel: 'y (m)', height: 130 });
+
+      ui.group('Results');
+      ui.table({
+        filename: 'projectile-results',
+        columns: [
+          { key: 'angle', label: 'Angle', unit: '°', decimals: 0 },
+          { key: 'speed', label: 'v₀', unit: 'm/s', decimals: 1 },
+          { key: 'height', label: 'h₀', unit: 'm', decimals: 1 },
+          { key: 'planet', label: 'World' },
+          { key: 'drag', label: 'Drag' },
+          { key: 'range', label: 'Range', unit: 'm' },
+          { key: 'maxH', label: 'Max h', unit: 'm' },
+          { key: 'time', label: 'Time', unit: 's' }
+        ],
+        record: function () {
+          var s = S.sim;
+          return { angle: S.p.angle, speed: S.p.speed, height: S.p.height, planet: PLANETS[S.p.planet].label, drag: S.p.drag ? 'On' : 'Off', range: s.range, maxH: s.maxH, time: s.time };
+        }
+      });
+
+      ui.learn({
+        title: 'Projectile motion',
+        theory: [
+          'A projectile moves sideways and up-and-down at the same time, and the two motions are independent. Without air, nothing pushes it sideways, so its horizontal speed never changes. Gravity pulls it down, so its vertical speed changes steadily.',
+          { h: 'Equations (no air resistance)' },
+          { f: 'x = v₀·cosθ·t' },
+          { f: 'y = h₀ + v₀·sinθ·t − ½·g·t²' },
+          { h: 'Launching from the ground' },
+          { f: 'R = v₀²·sin(2θ) / g' },
+          { f: 'H = (v₀·sinθ)² / (2g)' },
+          { ul: ['Range is greatest at 45° when launched from the ground.', 'Angles that add to 90° (like 30° and 60°) land at the same spot.', 'Lower gravity means longer, higher flights: the Moon’s g is about one sixth of Earth’s.', 'Air resistance shortens the range and makes the path lopsided, and the best angle drops below 45°.'] }
+        ],
+        quiz: [
+          { q: 'On flat ground with no air, which angle gives the longest range?', options: ['30°', '45°', '60°', '90°'], answer: 1, why: 'sin(2θ) is largest when 2θ = 90°.' },
+          { q: 'Without air resistance, what happens to the horizontal speed during flight?', options: ['It decreases', 'It increases', 'It stays the same', 'It becomes zero at the top'], answer: 2, why: 'No horizontal force acts, so horizontal velocity is constant.' },
+          { q: 'The same launch on the Moon (g ≈ 1/6 of Earth’s) gives a range that is about…', options: ['The same', '6 times longer', '6 times shorter', '36 times longer'], answer: 1, why: 'Range is proportional to 1/g.' }
+        ]
+      });
+
+      /* Logic */
+      function changed() {
+        if (S.running) return void (S.sim = simulate(S.p), computeView(), draw(), show());
+        S.sim = simulate(S.p);
+        computeView();
+        show();
+        draw();
+      }
+      function show() {
+        R.range(S.sim.range); R.maxH(S.sim.maxH); R.time(S.sim.time);
+        if (!S.flight) { R.v(S.p.speed); R.x(0); R.y(S.p.height); }
+      }
+      function fire() {
+        if (!S.flight || S.t >= S.flight.time) {
+          S.flight = simulate(S.p);
+          S.flight.planet = S.p.planet;
+          S.t = 0;
+          graph.clear();
+        }
+        S.running = true;
+      }
+      function reset() {
+        S.running = false; S.flight = null; S.t = 0; S.traces = [];
+        tr.setPlaying(false); graph.clear(); computeView(); show(); draw();
+      }
+      function computeView() {
+        var xm = Math.max(10, S.sim.range, S.p.height * 0.6), ym = Math.max(5, S.sim.maxH, S.p.height);
+        S.traces.forEach(function (t) { xm = Math.max(xm, t.range); ym = Math.max(ym, t.maxH); });
+        if (S.flight) { xm = Math.max(xm, S.flight.range); ym = Math.max(ym, S.flight.maxH); }
+        S.view = { xm: xm * 1.12, ym: ym * 1.2 };
+      }
