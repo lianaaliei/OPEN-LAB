@@ -147,3 +147,52 @@
         if (!S.box) return;
         var c = cv.ctx, w = cv.w, h = cv.h, b = S.box;
         c.fillStyle = '#0a0f1f'; c.fillRect(0, 0, w, h);
+        var warm = OL.clamp((S.T - 200) / 500, 0, 1);
+        c.fillStyle = 'rgba(' + Math.round(40 + 120 * warm) + ',40,' + Math.round(120 - 80 * warm) + ',0.18)'; c.fillRect(b.x, b.y, b.w, b.h);
+        c.strokeStyle = '#34437a'; c.lineWidth = 2; c.strokeRect(b.x, b.y, b.w, b.h);
+        if (S.cat) { c.fillStyle = 'rgba(185,139,255,0.35)'; for (var x = b.x + 6; x < b.x + b.w - 6; x += 14) c.fillRect(x, b.y + b.h - 6, 9, 4); }
+        S.p.forEach(function (p) {
+          if (p.type === 'A' || p.type === 'C') { atom(c, p.x, p.y, p.r, TYPES[p.type].c); return; }
+          var ox = Math.cos(p.ang) * 5, oy = Math.sin(p.ang) * 5;
+          if (p.type === 'BC') { atom(c, p.x - ox, p.y - oy, 6, COL_B); atom(c, p.x + ox, p.y + oy, 6, TYPES.C.c); }
+          else { if (p.flash) { c.fillStyle = 'rgba(255,255,255,' + p.flash + ')'; c.beginPath(); c.arc(p.x, p.y, 16, 0, 7); c.fill(); } atom(c, p.x - ox, p.y - oy, 6, TYPES.A.c); atom(c, p.x + ox, p.y + oy, 6, COL_B); }
+        });
+        c.font = '12px ui-monospace, Menlo, monospace'; c.textAlign = 'left'; c.fillStyle = 'rgba(230,236,255,0.85)';
+        var nA = S.nA - S.done, nBC = S.nBC - S.done;
+        c.fillText('A ' + nA + '   BC ' + nBC + '   AB ' + S.done + '   C ' + S.done + '   T = ' + S.T + ' K' + (S.cat ? '   + catalyst' : ''), 12, 20);
+        diagram(c, S.dia);
+      }
+      function diagram(c, d) {
+        var x0 = d.x + 40, x1 = d.x + d.w - 8, y0 = d.y + 24, y1 = d.y + d.h - 30, Emax = EA + 0.6 * KT300, Emin = -DH - 0.4 * KT300;
+        function Y(e) { return y1 - (e - Emin) / (Emax - Emin) * (y1 - y0); }
+        function path(ea) {
+          c.beginPath();
+          for (var i = 0; i <= 100; i++) {
+            var s = i / 100, e = s < 0.25 ? 0 : s > 0.75 ? -DH : s < 0.5 ? ea * (1 - Math.cos((s - 0.25) / 0.25 * Math.PI)) / 2 : ea + (-DH - ea) * (1 - Math.cos((s - 0.5) / 0.25 * Math.PI)) / 2;
+            var xx = x0 + s * (x1 - x0); if (i) c.lineTo(xx, Y(e)); else c.moveTo(xx, Y(e));
+          }
+          c.stroke();
+        }
+        c.fillStyle = '#0f1630'; c.fillRect(d.x, d.y, d.w, d.h);
+        c.fillStyle = '#93a0c4'; c.font = '11px system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('Energy diagram', d.x + 8, d.y + 14);
+        c.strokeStyle = 'rgba(147,160,196,0.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0 - 10, y0); c.lineTo(x0 - 10, y1); c.lineTo(x1, y1); c.stroke();
+        c.save(); c.translate(d.x + 14, (y0 + y1) / 2); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.fillText('Energy', 0, 0); c.restore();
+        c.textAlign = 'center'; c.fillText('Reaction progress →', (x0 + x1) / 2, y1 + 16);
+        c.strokeStyle = S.cat ? 'rgba(230,236,255,0.35)' : '#e6ecff'; c.lineWidth = 2.5; path(EA);
+        c.setLineDash([6, 4]); c.strokeStyle = S.cat ? '#b98bff' : 'rgba(185,139,255,0.35)'; c.lineWidth = 2; path(EA_CAT); c.setLineDash([]);
+        var ea = Ea(), ax = x0 + (x1 - x0) * 0.5;
+        c.strokeStyle = '#ffb547'; c.fillStyle = '#ffb547'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(ax, Y(0)); c.lineTo(ax, Y(ea) + 4); c.stroke();
+        c.beginPath(); c.moveTo(ax, Y(ea)); c.lineTo(ax - 4, Y(ea) + 8); c.lineTo(ax + 4, Y(ea) + 8); c.fill();
+        c.textAlign = 'left'; c.font = '11px ui-monospace, Menlo, monospace'; c.fillText('Eₐ' + (S.cat ? ' (catalyst)' : ''), ax + 6, (Y(0) + Y(ea)) / 2);
+        c.fillStyle = '#e6ecff'; c.textAlign = 'center'; c.fillText('A + BC', x0 + (x1 - x0) * 0.12, Y(0) - 8); c.fillText('AB + C', x0 + (x1 - x0) * 0.88, Y(-DH) - 8);
+        var ke = kT(), ky = Y(ke);
+        c.strokeStyle = 'rgba(255,93,108,0.75)'; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(x0, ky); c.lineTo(x0 + (x1 - x0) * 0.3, ky); c.stroke(); c.setLineDash([]);
+        c.fillStyle = '#ff5d6c'; c.textAlign = 'left'; c.fillText('typical kT', x0 + 2, ky - 4);
+        c.fillStyle = '#93a0c4'; c.fillText('fraction > Eₐ ≈ ' + (100 * Math.exp(-ea / ke)).toFixed(1) + '%', x0, y1 - 6);
+      }
+
+      layout(); seed();
+    },
+    destroy: function () {}
+  });
+})();
