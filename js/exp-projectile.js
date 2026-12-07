@@ -171,3 +171,75 @@
         if (S.flight) { xm = Math.max(xm, S.flight.range); ym = Math.max(ym, S.flight.maxH); }
         S.view = { xm: xm * 1.12, ym: ym * 1.2 };
       }
+
+      function layout() {
+        var w = cv.w, h = cv.h, L = 54, B = 46, T = 30, Rm = 24;
+        var sc = Math.min((w - L - Rm) / S.view.xm, (h - B - T) / S.view.ym);
+        return { L: L, B: B, sc: sc, gy: h - B, X: function (x) { return L + x * sc; }, Y: function (y) { return h - B - y * sc; } };
+      }
+
+      ui.loop(function (dt) {
+        if (!S.running || !S.flight) return;
+        S.t += dt;
+        var s = sample(S.flight, S.t);
+        graph.add(0, s[0], s[2]);
+        var i = S.flight.pts.length, prev = sample(S.flight, Math.max(0, S.t - 0.01));
+        var v = Math.hypot(s[1] - prev[1], s[2] - prev[2]) / 0.01;
+        R.v(v); R.x(s[1]); R.y(s[2]);
+        if (S.t >= S.flight.time) {
+          S.running = false; tr.setPlaying(false);
+          S.traces.push(S.flight);
+          if (S.traces.length > 6) S.traces.shift();
+          S.t = S.flight.time; R.y(0);
+          OL.toast('Landed at ' + OL.fmt(S.flight.range) + ' m');
+        }
+        graph.draw();
+        draw();
+        return i;
+      });
+
+      /* Aiming by drag */
+      function aimAt(e) {
+        var r = cv.cv.getBoundingClientRect(), L = layout();
+        var dx = e.clientX - r.left - L.X(0), dy = L.Y(S.p.height) - (e.clientY - r.top);
+        var a = Math.round((Math.atan2(Math.max(0, dy), Math.max(0.001, dx)) * 180) / Math.PI);
+        sAngle.set(OL.clamp(a, 0, 90), true);
+      }
+      cv.cv.addEventListener('pointerdown', function (e) {
+        var r = cv.cv.getBoundingClientRect(), L = layout();
+        var px = e.clientX - r.left, py = e.clientY - r.top;
+        if (Math.hypot(px - L.X(0), py - L.Y(S.p.height)) < 90) {
+          S.aiming = true; cv.cv.setPointerCapture(e.pointerId); aimAt(e);
+        }
+      });
+      cv.cv.addEventListener('pointermove', function (e) { if (S.aiming) aimAt(e); });
+      function endAim() { S.aiming = false; }
+      cv.cv.addEventListener('pointerup', endAim);
+      cv.cv.addEventListener('pointercancel', endAim);
+
+      /* Drawing */
+      function draw() {
+        if (!S.view) return;
+        var g = cv.ctx, w = cv.w, h = cv.h, pl = PLANETS[S.p.planet], L = layout();
+        var sky = g.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, pl.sky[0]); sky.addColorStop(1, pl.sky[1]);
+        g.fillStyle = sky; g.fillRect(0, 0, w, h);
+        // stars on airless or thin worlds
+        if (pl.rho < 0.05) {
+          g.fillStyle = 'rgba(255,255,255,0.5)';
+          for (var s = 0; s < 60; s++) { var sx = (s * 97.3) % w, sy = (s * 53.7) % (L.gy * 0.8); g.fillRect(sx, sy, 1.5, 1.5); }
+        }
+        // grid
+        var step = niceStep(Math.max(S.view.xm, S.view.ym));
+        g.font = '11px ui-monospace, Menlo, monospace'; g.lineWidth = 1;
+        for (var gx = 0; gx <= S.view.xm * 1.5; gx += step) {
+          var X = L.X(gx); if (X > w) break;
+          g.strokeStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.moveTo(X, 0); g.lineTo(X, L.gy); g.stroke();
+          g.fillStyle = 'rgba(230,236,255,0.65)'; g.textAlign = 'center'; g.fillText(fmtN(gx) + ' m', X, L.gy + 18);
+        }
+        for (var gy = step; gy <= S.view.ym * 2; gy += step) {
+          var Y = L.Y(gy); if (Y < 0) break;
+          g.strokeStyle = 'rgba(255,255,255,0.07)'; g.beginPath(); g.moveTo(L.L, Y); g.lineTo(w, Y); g.stroke();
+          g.fillStyle = 'rgba(230,236,255,0.65)'; g.textAlign = 'right'; g.fillText(fmtN(gy), L.L - 8, Y + 4);
+        }
+        // ground
