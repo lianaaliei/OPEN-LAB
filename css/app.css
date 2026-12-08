@@ -351,3 +351,45 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .brand { flex: none; }
 .topnav { min-width: 0; }
 .ctl-grid .btn { white-space: nowrap; padding-left: 6px; padding-right: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* phones: tighter top bar so the menu always fits */
+@media (max-width: 440px) {
+  .topbar { gap: 6px; }
+  .brand__logo { width: 30px; height: 30px; }
+  .brand__name { font-size: 13px; letter-spacing: .08em; }
+  .topnav { gap: 0; }
+  .topnav a { padding: 0 7px; font-size: 14px; }
+}
+@media (max-width: 370px) {
+  .brand__name { display: none; }
+  .topnav a { padding: 0 8px; }
+  .ctl-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .ctl-grid .btn { font-size: 13px; }
+}
+
+/* landscape phones: keep the simulation big, controls in a side column */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --top: 44px; }
+  .brand__logo { width: 26px; height: 26px; }
+  .brand__name { font-size: 13px; }
+  .topnav a { min-height: 36px; font-size: 14px; }
+  .exp-head { padding: 4px 10px; gap: 8px; }
+  .exp-head .btn { min-height: 34px; padding-top: 0; padding-bottom: 0; }
+  .exp-title h1 { font-size: 15px; }
+  .exp-title p { display: none; }
+  .exp-body { flex-direction: row; }
+  .panel, .panel.is-collapsed, .panel.is-tall {
+    width: min(300px, 40vw); height: auto; max-height: none;
+    border-top: 0; border-left: 1px solid var(--line); border-radius: 0; box-shadow: none;
+  }
+  .sheet-handle { display: none !important; }
+  .panel__scroll { padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); }
+  .ctl-group { padding: 10px; margin-bottom: 8px; }
+  .stage-hint { display: none; }
+  .home-wrap, .about-wrap { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+}
+
+/* large screens: give the controls a little more room */
+@media (min-width: 1700px) {
+  :root { --panel-w: 380px; }
+}
