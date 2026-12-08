@@ -217,3 +217,46 @@
         // equilibrium line
         if (S.eqLine && S.hung) {
           var ey = r0 + yEq() * Ly.sc;
+          c.strokeStyle = 'rgba(91,155,255,0.8)'; c.setLineDash([8, 6]); c.beginPath(); c.moveTo(Ly.sx - 90, ey); c.lineTo(rx + 40, ey); c.stroke(); c.setLineDash([]);
+          c.fillStyle = '#5b9bff'; c.font = '11px system-ui, sans-serif'; c.textAlign = 'right'; c.fillText('equilibrium', Ly.sx - 92, ey + 4);
+        }
+        // spring coil
+        var coils = 16, s0 = Ly.top - 2, s1 = hy - 8, cw = 14;
+        c.strokeStyle = '#c9d2f0'; c.lineWidth = 2; c.beginPath(); c.moveTo(Ly.sx, s0); c.lineTo(Ly.sx, s0 + 8);
+        for (var i = 0; i <= coils * 2; i++) {
+          var f = i / (coils * 2), py = s0 + 8 + f * (s1 - s0 - 16);
+          c.lineTo(Ly.sx + (i === 0 || i === coils * 2 ? 0 : (i % 2 ? cw : -cw)), py);
+        }
+        c.lineTo(Ly.sx, s1); c.lineTo(Ly.sx, hy); c.stroke();
+        c.beginPath(); c.arc(Ly.sx, hy + 4, 4, -Math.PI / 2, Math.PI * 1.2); c.stroke();
+        // hung weight + force arrows
+        if (S.hung) {
+          var bot = drawWeight(c, Ly.sx, hy + 2, S.hung, S.drag && S.drag.hung);
+          var fs = 22, Fk = S.k * S.y, W = m() * G;
+          arrow(c, Ly.sx - 40, hy + 14, Ly.sx - 40, hy + 14 - Fk * fs, '#4fe0c6', 'kx');
+          arrow(c, Ly.sx - 40, bot, Ly.sx - 40, bot + W * fs, '#ff7a59', 'mg');
+        }
+        // tray
+        c.fillStyle = '#1b2547'; c.fillRect(8, Ly.trayY, w - 16, 10);
+        c.fillStyle = '#93a0c4'; c.font = '11px system-ui, sans-serif'; c.textAlign = 'left'; c.fillText('Weights tray', 12, Ly.trayY + 26);
+        WEIGHTS.forEach(function (wt, i) {
+          if (wt === S.hung || (S.drag && S.drag.wt === wt)) return;
+          var tp = trayPos(Ly, i), sz = wSize(wt.g); drawWeight(c, tp.x, tp.y - sz.h - 10, wt);
+        });
+        if (S.drag && S.drag.wt) drawWeight(c, S.drag.x, S.drag.y - 10, S.drag.wt, true);
+        c.fillStyle = 'rgba(230,236,255,0.7)'; c.font = '12px ui-monospace, Menlo, monospace'; c.textAlign = 'right';
+        c.fillText('k = ' + S.k + ' N/m', w - 14, 22);
+      }
+      function arrow(c, x0, y0, x1, y1, col, lab) {
+        if (Math.abs(y1 - y0) < 3) return;
+        var d = y1 > y0 ? 1 : -1;
+        c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+        c.beginPath(); c.moveTo(x1, y1 + d * 2); c.lineTo(x1 - 6, y1 - d * 8); c.lineTo(x1 + 6, y1 - d * 8); c.fill();
+        c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'right'; c.fillText(lab, x0 - 8, (y0 + y1) / 2 + 4);
+      }
+
+      show(); draw();
+    },
+    destroy: function () {}
+  });
+})();
