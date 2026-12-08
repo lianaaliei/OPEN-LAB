@@ -1,0 +1,56 @@
+/* OPEN LAB — app styles */
+:root {
+  --bg: #0b1020;
+  --bg-2: #0f1630;
+  --surface: #141c36;
+  --surface-2: #1b2547;
+  --line: #27335a;
+  --line-2: #34437a;
+  --text: #e6ecff;
+  --muted: #93a0c4;
+  --accent: #4fe0c6;
+  --accent-ink: #052a24;
+  --blue: #5b9bff;
+  --amber: #ffb547;
+  --red: #ff5d6c;
+  --green: #5be38b;
+  --r-s: 8px;
+  --r-m: 12px;
+  --r-l: 18px;
+  --top: 56px;
+  --panel-w: 340px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+a { color: var(--accent); }
+h1, h2, h3 { line-height: 1.2; margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Loader */
+.loader {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 40%, #16224a, var(--bg) 70%);
+  transition: opacity .45s ease, visibility .45s;
+}
+.loader.is-done { opacity: 0; visibility: hidden; }
+.loader__inner { text-align: center; }
+.loader__logo { width: 120px; height: 120px; }
+.loader__name { margin: 10px 0 0; font-size: 30px; font-weight: 800; letter-spacing: .18em; }
+.loader__tag { margin: 4px 0 18px; color: var(--muted); }
+.loader__bar { width: 180px; height: 4px; margin: 0 auto; border-radius: 4px; background: var(--line); overflow: hidden; }
+.loader__bar span { display: block; height: 100%; width: 40%; border-radius: 4px; background: var(--accent); animation: load 1s ease-in-out infinite; }
+@keyframes load { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
