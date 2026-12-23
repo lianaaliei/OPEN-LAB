@@ -163,3 +163,64 @@
       <p><a class="btn btn--primary" href="#/">Browse experiments</a></p>
     </div>
   </main>
+
+  <!-- My Lab view -->
+  <main id="view-mylab" class="view view-about" hidden>
+    <div class="about-wrap mylab">
+      <h1>My Lab</h1>
+      <p class="lead">Your progress is saved on this device only. An experiment counts as completed once you have recorded at least one trial and finished its quiz.</p>
+      <div id="mylab-stats" class="mylab-stats"></div>
+      <div class="mylab-actions">
+        <button id="mylab-export" class="btn btn--primary" type="button">Export progress</button>
+        <label class="btn" for="mylab-import">Import progress</label>
+        <input id="mylab-import" type="file" accept="application/json,.json" hidden />
+        <button id="mylab-reset" class="btn btn--danger" type="button">Reset progress</button>
+      </div>
+      <div class="data-table-wrap mylab-table-wrap">
+        <table class="data-table mylab-table">
+          <thead><tr><th>Experiment</th><th>Section</th><th>Trials</th><th>Best quiz</th><th>Last opened</th><th>Status</th></tr></thead>
+          <tbody id="mylab-rows"></tbody>
+        </table>
+      </div>
+      <p class="fineprint">Export saves a small JSON file you can import on another device or browser. Nothing is uploaded.</p>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/core.js"></script>
+  <script src="js/exp-circuit.js"></script>
+  <script src="js/exp-projectile.js"></script>
+  <script src="js/exp-pendulum.js"></script>
+  <script src="js/exp-optics.js"></script>
+  <script src="js/exp-matter.js"></script>
+  <script src="js/exp-photoelectric.js"></script>
+  <script src="js/exp-magnet.js"></script>
+  <script src="js/exp-faraday.js"></script>
+  <script src="js/exp-gas.js"></script>
+  <script src="js/exp-waves.js"></script>
+  <script src="js/exp-decay.js"></script>
+  <script src="js/exp-orbits.js"></script>
+  <script src="js/exp-springs.js"></script>
+  <script src="js/exp-collisions.js"></script>
+  <script src="js/exp-incline.js"></script>
+  <script src="js/exp-ohm.js"></script>
+  <script src="js/exp-electromagnet.js"></script>
+  <script src="js/exp-snell.js"></script>
+  <script src="js/exp-doubleslit.js"></script>
+  <script src="js/exp-heat.js"></script>
+  <script src="js/exp-bohr.js"></script>
+  <script src="js/exp-blackbody.js"></script>
+  <script src="js/exp-doppler.js"></script>
+  <script src="js/exp-ph.js"></script>
+  <script src="js/exp-reaction.js"></script>
+  <script src="js/mylab.js"></script>
+  <script>
+    OpenLab.start();
+    // offline install: service workers only run on http/https, never from file://
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  </script>
+</body>
+</html>
