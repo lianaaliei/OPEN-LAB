@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="description" content="OPEN LAB is a free virtual science lab for students: interactive physics, chemistry and astronomy experiments that run in any browser, even offline." />
+  <title>OPEN LAB — Free Virtual Science Lab for Students</title>
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath d='M33.5 70 L19 92 a9 9 0 0 0 8 13 H93 a9 9 0 0 0 8 -13 L86.5 70 Z' fill='%234fe0c6'/%3E%3Cpath d='M45 22 V46 L19 92 a9 9 0 0 0 8 13 H93 a9 9 0 0 0 8 -13 L75 46 V22' fill='none' stroke='%23e6ecff' stroke-width='7' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="OPEN LAB" />
+</head>
+<body>
+  <!-- Logo sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <clipPath id="flaskClip">
+        <path d="M45 22 V46 L19 92 a9 9 0 0 0 8 13 H93 a9 9 0 0 0 8 -13 L75 46 V22 Z" />
+      </clipPath>
+      <linearGradient id="liquidGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5ef0d6" />
+        <stop offset="1" stop-color="#2b7cff" />
+      </linearGradient>
+    </defs>
+    <symbol id="logo-flask" viewBox="0 0 120 120">
+      <g clip-path="url(#flaskClip)">
+        <rect x="0" y="0" width="120" height="120" fill="rgba(120,160,255,0.08)" />
+        <path fill="url(#liquidGrad)" d="M-120 66 q10 -7 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V130 H-120 Z">
+          <animateTransform attributeName="transform" type="translate" from="0 0" to="40 0" dur="1.8s" repeatCount="indefinite" />
+        </path>
+        <circle cx="52" cy="92" r="3" fill="#e9fffb" opacity="0.7">
+          <animate attributeName="cy" values="98;70" dur="2.4s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.8;0" dur="2.4s" repeatCount="indefinite" />
+        </circle>
+        <circle cx="68" cy="96" r="2" fill="#e9fffb" opacity="0.7">
+          <animate attributeName="cy" values="100;72" dur="1.9s" begin="0.6s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.8;0" dur="1.9s" begin="0.6s" repeatCount="indefinite" />
+        </circle>
+      </g>
+      <path d="M45 22 V46 L19 92 a9 9 0 0 0 8 13 H93 a9 9 0 0 0 8 -13 L75 46 V22" fill="none" stroke="#e6ecff" stroke-width="4" stroke-linejoin="round" />
+      <rect x="40" y="14" width="40" height="9" rx="3" fill="none" stroke="#e6ecff" stroke-width="4" />
+      <path d="M30 86 q6 -8 14 -10" stroke="rgba(255,255,255,0.35)" stroke-width="3" fill="none" stroke-linecap="round" />
+    </symbol>
+  </svg>
+
+  <!-- Loading screen -->
+  <div id="loader" class="loader" role="status" aria-live="polite">
+    <div class="loader__inner">
+      <svg class="loader__logo" viewBox="0 0 120 120" aria-hidden="true"><use href="#logo-flask" /></svg>
+      <p class="loader__name">OPEN LAB</p>
+      <p class="loader__tag">Science for everyone. Free.</p>
+      <div class="loader__bar"><span></span></div>
+    </div>
+  </div>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="OPEN LAB home">
+      <svg class="brand__logo" viewBox="0 0 120 120" aria-hidden="true"><use href="#logo-flask" /></svg>
+      <span class="brand__name">OPEN LAB</span>
+    </a>
+    <nav class="topnav" aria-label="Main">
+      <a href="#/" data-route="home">Experiments</a>
+      <a href="#/mylab" data-route="mylab">My Lab</a>
+      <a href="#/about" data-route="about">About</a>
+    </nav>
+  </header>
+
+  <!-- Home view -->
+  <main id="view-home" class="view view-home" hidden>
+    <div class="home-wrap">
+      <section class="hero">
+        <div class="hero__text">
+          <p class="hero__eyebrow">Free virtual science lab</p>
+          <h1>Run real experiments in your browser.</h1>
+          <p class="hero__sub">Build circuits, launch projectiles and explore physics, chemistry and astronomy with live meters, graphs and data tables. No sign-up, no install, works offline.</p>
+          <div class="hero__cta">
+            <a class="btn btn--primary" href="#/exp/circuit">Open Circuit Kit</a>
+            <a class="btn" href="#/exp/projectile">Launch a projectile</a>
+          </div>
+        </div>
+        <div class="hero__art" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><use href="#logo-flask" /></svg>
+        </div>
+      </section>
+
+      <section class="catalog" aria-labelledby="catalog-title">
+        <div class="catalog__head">
+          <h2 id="catalog-title">Experiments</h2>
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+            <input id="home-search" type="search" placeholder="Search experiments" aria-label="Search experiments" autocomplete="off" />
+          </label>
+        </div>
+        <div id="home-filters" class="filters" role="toolbar" aria-label="Filter by section"></div>
+        <div id="home-grid" class="grid"></div>
+        <p id="home-empty" class="empty" hidden>No experiments match your search.</p>
+      </section>
+    </div>
+  </main>
+
+  <!-- Experiment view -->
+  <section id="view-exp" class="view view-exp" hidden>
+    <div class="exp-head">
+      <a class="btn btn--ghost exp-back" href="#/" aria-label="Back to all experiments">&#8592;<span class="hide-sm"> All experiments</span></a>
+      <div class="exp-title">
+        <h1 id="exp-title">Experiment</h1>
+        <p id="exp-meta"></p>
+      </div>
+      <button id="exp-learn" class="btn btn--accent" type="button" hidden>Learn</button>
+    </div>
+    <div class="exp-body">
+      <div id="exp-stage" class="stage"></div>
+      <aside id="exp-panel" class="panel" aria-label="Controls">
+        <button id="sheet-handle" class="sheet-handle" type="button" aria-expanded="true" aria-controls="exp-panel-inner">
+          <span class="sheet-handle__grip"></span><span class="sheet-handle__label">Controls</span>
+        </button>
+        <div id="exp-panel-inner" class="panel__scroll"></div>
+      </aside>
+    </div>
+    <div id="learn-drawer" class="drawer" aria-hidden="true">
+      <div class="drawer__backdrop" data-close></div>
+      <div class="drawer__sheet" role="dialog" aria-modal="true" aria-labelledby="learn-title">
+        <div class="drawer__head">
+          <h2 id="learn-title">Learn</h2>
+          <button class="btn btn--ghost" type="button" data-close aria-label="Close">&#10005;</button>
+        </div>
+        <div id="learn-body" class="drawer__body"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- About view -->
+  <main id="view-about" class="view view-about" hidden>
+    <div class="about-wrap">
+      <h1>About OPEN LAB</h1>
+      <p class="lead">OPEN LAB is a free virtual science lab for students and teachers. Every experiment runs in your browser, even offline from a saved copy, on phones, tablets and laptops.</p>
+      <div class="about-grid">
+        <div class="about-card">
+          <h3>Explore</h3>
+          <p>Each experiment has illustrated apparatus you can drag and adjust, with sliders, live meters and play, pause and reset controls.</p>
+        </div>
+        <div class="about-card">
+          <h3>Measure</h3>
+          <p>Press Record to log a trial in the results table, then export it as CSV for a spreadsheet or lab report.</p>
+        </div>
+        <div class="about-card">
+          <h3>Learn</h3>
+          <p>Open the Learn drawer for the key ideas and formulas, then check yourself with a three-question quiz.</p>
+        </div>
+        <div class="about-card">
+          <h3>Free, always</h3>
+          <p>No accounts, no ads, no tracking and no network calls. Nothing you do leaves your device.</p>
+        </div>
+      </div>
+      <h2>Sections</h2>
+      <p>Mechanics, Electricity, Magnetism, Optics, Thermodynamics, Modern Physics, Waves &amp; Sound, Chemistry and Astronomy: 25 experiments in all. Track what you have finished and your quiz scores on the <a href="#/mylab">My Lab</a> page.</p>
+      <h2>Install it</h2>
+      <p>Opened from a web address, OPEN LAB can be installed as an app (use “Install” or “Add to Home Screen” in your browser) and then works with no internet connection.</p>
+      <p class="fineprint">Simulations use simplified models for learning. Values are illustrative, not laboratory-grade.</p>
+      <p><a class="btn btn--primary" href="#/">Browse experiments</a></p>
+    </div>
+  </main>
+
+  <!-- My Lab view -->
+  <main id="view-mylab" class="view view-about" hidden>
+    <div class="about-wrap mylab">
+      <h1>My Lab</h1>
+      <p class="lead">Your progress is saved on this device only. An experiment counts as completed once you have recorded at least one trial and finished its quiz.</p>
+      <div id="mylab-stats" class="mylab-stats"></div>
+      <div class="mylab-actions">
+        <button id="mylab-export" class="btn btn--primary" type="button">Export progress</button>
+        <label class="btn" for="mylab-import">Import progress</label>
+        <input id="mylab-import" type="file" accept="application/json,.json" hidden />
+        <button id="mylab-reset" class="btn btn--danger" type="button">Reset progress</button>
+      </div>
+      <div class="data-table-wrap mylab-table-wrap">
+        <table class="data-table mylab-table">
+          <thead><tr><th>Experiment</th><th>Section</th><th>Trials</th><th>Best quiz</th><th>Last opened</th><th>Status</th></tr></thead>
+          <tbody id="mylab-rows"></tbody>
+        </table>
+      </div>
+      <p class="fineprint">Export saves a small JSON file you can import on another device or browser. Nothing is uploaded.</p>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/core.js"></script>
+  <script src="js/exp-circuit.js"></script>
+  <script src="js/exp-projectile.js"></script>
+  <script src="js/exp-pendulum.js"></script>
+  <script src="js/exp-optics.js"></script>
+  <script src="js/exp-matter.js"></script>
+  <script src="js/exp-photoelectric.js"></script>
+  <script src="js/exp-magnet.js"></script>
+  <script src="js/exp-faraday.js"></script>
+  <script src="js/exp-gas.js"></script>
+  <script src="js/exp-waves.js"></script>
+  <script src="js/exp-decay.js"></script>
+  <script src="js/exp-orbits.js"></script>
+  <script src="js/exp-springs.js"></script>
+  <script src="js/exp-collisions.js"></script>
+  <script src="js/exp-incline.js"></script>
+  <script src="js/exp-ohm.js"></script>
+  <script src="js/exp-electromagnet.js"></script>
+  <script src="js/exp-snell.js"></script>
+  <script src="js/exp-doubleslit.js"></script>
+  <script src="js/exp-heat.js"></script>
+  <script src="js/exp-bohr.js"></script>
+  <script src="js/exp-blackbody.js"></script>
+  <script src="js/exp-doppler.js"></script>
+  <script src="js/exp-ph.js"></script>
+  <script src="js/exp-reaction.js"></script>
+  <script src="js/mylab.js"></script>
+  <script>
+    OpenLab.start();
+    // offline install: service workers only run on http/https, never from file://
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    }
+  </script>
+</body>
+</html>
