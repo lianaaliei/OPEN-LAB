@@ -1,4 +1,4 @@
-/* OPEN LAB — pH Scale: everyday solutions, dilution, pH meter, log-scale ion concentrations */
+/* OPEN LAB: pH Scale: everyday solutions, dilution, pH meter, log-scale ion concentrations */
 (function () {
   'use strict';
   var OL = window.OpenLab;

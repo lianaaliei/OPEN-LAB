@@ -1,4 +1,4 @@
-/* OPEN LAB — Ohm's Law (I = V / R with scaling equation) */
+/* OPEN LAB: Ohm's Law (I = V / R with scaling equation) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

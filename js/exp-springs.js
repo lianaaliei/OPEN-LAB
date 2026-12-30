@@ -1,4 +1,4 @@
-/* OPEN LAB — Springs & Hooke's Law (mass on a spring, damped SHM) */
+/* OPEN LAB: Springs & Hooke's Law (mass on a spring, damped SHM) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

@@ -1,4 +1,4 @@
-/* OPEN LAB — Radioactive Decay (stochastic per-step decay, p = 1 − 2^(−Δt/T½)) */
+/* OPEN LAB: Radioactive Decay (stochastic per-step decay, p = 1 − 2^(−Δt/T½)) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

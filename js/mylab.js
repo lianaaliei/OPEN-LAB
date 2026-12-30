@@ -1,4 +1,4 @@
-/* OPEN LAB — My Lab: completed experiments, quiz scores, export / import / reset progress */
+/* OPEN LAB: My Lab: completed experiments, quiz scores, export / import / reset progress */
 (function () {
   'use strict';
   var OL = window.OpenLab, el = OL.el;

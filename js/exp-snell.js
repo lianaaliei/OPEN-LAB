@@ -1,4 +1,4 @@
-/* OPEN LAB — Snell's Law & Refraction (Fresnel intensities, TIR, prism dispersion) */
+/* OPEN LAB: Snell's Law & Refraction (Fresnel intensities, TIR, prism dispersion) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

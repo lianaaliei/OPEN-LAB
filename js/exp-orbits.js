@@ -1,4 +1,4 @@
-/* OPEN LAB — Gravity & Orbits (N-body in AU, years, solar masses; G = 4π²; RK4 or velocity Verlet) */
+/* OPEN LAB: Gravity & Orbits (N-body in AU, years, solar masses; G = 4π²; RK4 or velocity Verlet) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

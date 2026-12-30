@@ -1,4 +1,4 @@
-/* OPEN LAB — Double-Slit Interference (Young's experiment with single-slit envelope) */
+/* OPEN LAB: Double-Slit Interference (Young's experiment with single-slit envelope) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

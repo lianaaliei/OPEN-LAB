@@ -1,4 +1,4 @@
-/* OPEN LAB — Circuit Construction Kit (DC) */
+/* OPEN LAB: Circuit Construction Kit (DC) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

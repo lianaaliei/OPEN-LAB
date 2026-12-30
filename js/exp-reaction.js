@@ -1,4 +1,4 @@
-/* OPEN LAB — Reaction Rates: A + BC → AB + C with temperature, concentration and a catalyst */
+/* OPEN LAB: Reaction Rates: A + BC → AB + C with temperature, concentration and a catalyst */
 (function () {
   'use strict';
   var OL = window.OpenLab;

@@ -1,4 +1,4 @@
-/* OPEN LAB — Pendulum Lab (RK4 on the full nonlinear equation) */
+/* OPEN LAB: Pendulum Lab (RK4 on the full nonlinear equation) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

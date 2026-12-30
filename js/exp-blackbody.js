@@ -1,4 +1,4 @@
-/* OPEN LAB — Blackbody Radiation: Planck curve, Wien peak, star colour */
+/* OPEN LAB: Blackbody Radiation: Planck curve, Wien peak, star colour */
 (function () {
   'use strict';
   var OL = window.OpenLab;

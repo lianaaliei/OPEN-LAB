@@ -1,4 +1,4 @@
-/* OPEN LAB — Wave on a String (finite-difference wave equation with damping) */
+/* OPEN LAB: Wave on a String (finite-difference wave equation with damping) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

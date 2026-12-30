@@ -1,4 +1,4 @@
-/* OPEN LAB — Doppler Effect: moving source & observer, wavefronts, sonic boom, optional tone */
+/* OPEN LAB: Doppler Effect: moving source & observer, wavefronts, sonic boom, optional tone */
 (function () {
   'use strict';
   var OL = window.OpenLab;

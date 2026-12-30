@@ -1,4 +1,4 @@
-/* OPEN LAB — States of Matter (2D Lennard-Jones, velocity Verlet, Berendsen thermostat) */
+/* OPEN LAB: States of Matter (2D Lennard-Jones, velocity Verlet, Berendsen thermostat) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

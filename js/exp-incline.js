@@ -1,4 +1,4 @@
-/* OPEN LAB — Inclined Plane (static & kinetic friction, free-body diagram) */
+/* OPEN LAB: Inclined Plane (static & kinetic friction, free-body diagram) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

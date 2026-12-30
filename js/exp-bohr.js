@@ -1,4 +1,4 @@
-/* OPEN LAB — Bohr Atom & Spectra (hydrogen, n = 1..6) */
+/* OPEN LAB: Bohr Atom & Spectra (hydrogen, n = 1..6) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

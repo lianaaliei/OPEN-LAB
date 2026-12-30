@@ -1,4 +1,4 @@
-/* OPEN LAB — Faraday's Law (magnet through coils, flux model Φ = Φ0 / (1 + (d/a)²)^1.5 ) */
+/* OPEN LAB: Faraday's Law (magnet through coils, flux model Φ = Φ0 / (1 + (d/a)²)^1.5 ) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

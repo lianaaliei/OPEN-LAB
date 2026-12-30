@@ -1,4 +1,4 @@
-/* OPEN LAB — Ideal Gas Law (2D hard-wall particle box, pressure from wall impulses) */
+/* OPEN LAB: Ideal Gas Law (2D hard-wall particle box, pressure from wall impulses) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

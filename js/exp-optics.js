@@ -1,4 +1,4 @@
-/* OPEN LAB — Ray Optics Bench (thin lenses & mirrors, paraxial principal rays) */
+/* OPEN LAB: Ray Optics Bench (thin lenses & mirrors, paraxial principal rays) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

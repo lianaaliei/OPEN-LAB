@@ -1,4 +1,4 @@
-/* OPEN LAB — Heat Transfer: conduction between blocks on heaters / coolers */
+/* OPEN LAB: Heat Transfer: conduction between blocks on heaters / coolers */
 (function () {
   'use strict';
   var OL = window.OpenLab;

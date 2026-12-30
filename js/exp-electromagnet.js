@@ -1,4 +1,4 @@
-/* OPEN LAB — Electromagnet (solenoid field, compass, paperclips) */
+/* OPEN LAB: Electromagnet (solenoid field, compass, paperclips) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

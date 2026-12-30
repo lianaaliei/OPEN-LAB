@@ -1,4 +1,4 @@
-/* OPEN LAB — Magnetic Field & Compass (two-pole bar magnet model + optional Earth field) */
+/* OPEN LAB: Magnetic Field & Compass (two-pole bar magnet model + optional Earth field) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

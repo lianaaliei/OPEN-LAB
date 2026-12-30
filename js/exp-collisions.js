@@ -1,4 +1,4 @@
-/* OPEN LAB — Collisions (1D & 2D, coefficient of restitution) */
+/* OPEN LAB: Collisions (1D & 2D, coefficient of restitution) */
 (function () {
   'use strict';
   var OL = window.OpenLab;

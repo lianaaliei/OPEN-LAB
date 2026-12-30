@@ -1,4 +1,4 @@
-/* OPEN LAB — Projectile Motion */
+/* OPEN LAB: Projectile Motion */
 (function () {
   'use strict';
   var OL = window.OpenLab;

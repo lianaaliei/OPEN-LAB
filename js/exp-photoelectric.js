@@ -1,4 +1,4 @@
-/* OPEN LAB — Photoelectric Effect */
+/* OPEN LAB: Photoelectric Effect */
 (function () {
   'use strict';
   var OL = window.OpenLab;

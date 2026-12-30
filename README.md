@@ -1,4 +1,4 @@
-# 🧪 OPEN LAB
+# OPEN LAB
 
 **A free virtual science lab that runs in your browser.**
 25 interactive experiments in physics, chemistry and astronomy, with draggable apparatus, live meters, graphs, data tables and quizzes. No sign-up, no install, no tracking, and it works offline.
@@ -7,7 +7,7 @@
 
 ---
 
-## ✨ Features
+## Features
 
 - **Hands-on apparatus.** Drag, connect and adjust parts directly on the stage, with sliders, toggles and play, pause and reset controls.
 - **Live measurements.** Meters, energy bars and graphs update as the simulation runs.
@@ -21,7 +21,7 @@
 
 ---
 
-## 🔬 Experiments
+## Experiments
 
 | Section | Experiment | Level |
 |---|---|---|
@@ -53,7 +53,7 @@
 
 ---
 
-## 📱 Responsive layout
+## Responsive layout
 
 | Screen | Layout |
 |---|---|
@@ -66,7 +66,7 @@ Touch targets are at least 44 px, safe areas on notched phones are respected, an
 
 ---
 
-## 🚀 Run it locally
+## Run it locally
 
 No build step and no dependencies.
 
@@ -80,7 +80,7 @@ python3 -m http.server 8000
 
 ---
 
-## 🌐 Deploy for free
+## Deploy for free
 
 The app is fully static, so any static host works.
 
@@ -93,7 +93,7 @@ The app is fully static, so any static host works.
 
 ---
 
-## 🗂 Project structure
+## Project structure
 
 ```
 index.html        layout: home, experiment view, Learn drawer, My Lab, About
@@ -111,6 +111,6 @@ Each experiment is a self-contained module that registers itself with the core: 
 
 ---
 
-## 📝 Notes
+## Notes
 
 Simulations use simplified models for learning. Values are illustrative, not laboratory-grade.
