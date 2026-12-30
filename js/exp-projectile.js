@@ -84,7 +84,7 @@
       ui.group('Environment');
       ui.select({
         label: 'Gravity', value: 'earth',
-        options: Object.keys(PLANETS).map(function (k) { return { value: k, label: PLANETS[k].label + ' — ' + PLANETS[k].g + ' m/s²' }; }),
+        options: Object.keys(PLANETS).map(function (k) { return { value: k, label: PLANETS[k].label + ', ' + PLANETS[k].g + ' m/s²' }; }),
         onChange: function (v) { S.p.planet = v; changed(); }
       });
       ui.toggle({ label: 'Air resistance', value: false, onChange: function (v) { S.p.drag = v; changed(); } });

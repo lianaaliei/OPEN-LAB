@@ -34,7 +34,7 @@
       });
 
       ui.group('Setup');
-      ui.select({ label: 'Dimensions', value: '1d', options: [{ value: '1d', label: '1D — on a track' }, { value: '2d', label: '2D — on a table' }], onChange: function (v) { S.mode = v; preset(); } });
+      ui.select({ label: 'Dimensions', value: '1d', options: [{ value: '1d', label: '1D, on a track' }, { value: '2d', label: '2D, on a table' }], onChange: function (v) { S.mode = v; preset(); } });
       ui.select({ label: 'Balls', value: '2', options: [{ value: '2', label: 'Two balls' }, { value: '3', label: 'Three balls' }], onChange: function (v) { S.n = +v; sM[2].setDisabled(S.n < 3); preset(); } });
       var sM = [0, 1, 2].map(function (i) {
         return ui.slider({ label: 'Mass ' + 'ABC'[i], min: 0.5, max: 5, step: 0.1, value: S.mass[i], decimals: 1, unit: 'kg', onInput: function (v) { S.mass[i] = v; reset(); } });

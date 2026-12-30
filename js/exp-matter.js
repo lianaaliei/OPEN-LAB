@@ -264,7 +264,7 @@
           }
         }
         c.font = '600 13px system-ui, sans-serif'; c.textAlign = 'left'; c.fillStyle = '#e6ecff';
-        c.fillText(s.label + ' — ' + S.phase, L.bx, L.by - 8);
+        c.fillText(s.label + ', ' + S.phase, L.bx, L.by - 8);
         thermometer(c, L.bx + L.side + 34, L.by + 70, L.side - 70);
         gauge(c, L.bx + L.side + 62, L.by + 26, 24);
       }

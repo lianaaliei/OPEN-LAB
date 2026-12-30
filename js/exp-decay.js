@@ -52,9 +52,9 @@
       ui.select({
         label: 'Isotope', value: 'c14',
         options: [
-          { value: 'c14', label: 'Carbon-14 — T½ 5730 y' },
-          { value: 'i131', label: 'Iodine-131 — T½ 8.02 d' },
-          { value: 'u238', label: 'Uranium-238 — T½ 4.468×10⁹ y' },
+          { value: 'c14', label: 'Carbon-14 · T½ 5730 y' },
+          { value: 'i131', label: 'Iodine-131 · T½ 8.02 d' },
+          { value: 'u238', label: 'Uranium-238 · T½ 4.468×10⁹ y' },
           { value: 'custom', label: 'Custom' }
         ],
         onChange: function (v) { S.iso = v; sHL.setDisabled(v !== 'custom'); reset(); }

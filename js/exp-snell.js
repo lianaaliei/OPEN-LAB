@@ -87,7 +87,7 @@
         theory: [
           'Light slows down in denser materials. The refractive index n says how much: n = c / v. When light crosses a boundary at an angle, the change of speed bends it.',
           { f: 'n₁ · sin θ₁ = n₂ · sin θ₂' },
-          { ul: ['Angles are measured from the normal (the dashed line at 90° to the surface).', 'Into a higher n, light bends toward the normal; into a lower n, away from it.', 'Some light is always reflected. The Fresnel equations give how much — more at steep (grazing) angles.'] },
+          { ul: ['Angles are measured from the normal (the dashed line at 90° to the surface).', 'Into a higher n, light bends toward the normal; into a lower n, away from it.', 'Some light is always reflected. The Fresnel equations give how much, more at steep (grazing) angles.'] },
           { h: 'Total internal reflection' },
           'Going from high n to low n, there is a critical angle beyond which no light gets out: it is all reflected. Optical fibres and diamonds’ sparkle rely on this.',
           { f: 'sin θc = n₂ / n₁' },
@@ -163,9 +163,9 @@
         if (S.drag) { c.strokeStyle = '#4fe0c6'; c.lineWidth = 2; c.strokeRect(-50, -13, 54, 26); }
         c.restore();
         var crit = a1 > a2 ? Math.asin(a2 / a1) / DEG : null;
-        if (tir) banner.show('Total internal reflection — θ₁ is above the critical angle (' + crit.toFixed(1) + '°)');
+        if (tir) banner.show('Total internal reflection · θ₁ is above the critical angle (' + crit.toFixed(1) + '°)');
         R.a(S.th); R.b(tir ? 'TIR' : t2 / DEG); R.c(crit == null ? 'none' : crit); R.r(Rf * 100);
-        info.textContent = 'n₁ sin θ₁ = ' + (a1 * Math.sin(t1)).toFixed(3) + (tir ? ' — too big for n₂ (max ' + a2.toFixed(3) + ').' : '   n₂ sin θ₂ = ' + (a2 * Math.sin(t2)).toFixed(3));
+        info.textContent = 'n₁ sin θ₁ = ' + (a1 * Math.sin(t1)).toFixed(3) + (tir ? ', too big for n₂ (max ' + a2.toFixed(3) + ').' : '   n₂ sin θ₂ = ' + (a2 * Math.sin(t2)).toFixed(3));
         S.res = { mode: 'Boundary', media: MEDIA[S.m1].label + ' (' + a1.toFixed(2) + ') → ' + MEDIA[S.m2].label + ' (' + a2.toFixed(2) + ')', a: S.th, b: tir ? 'TIR' : t2 / DEG, r: Rf * 100, note: crit == null ? 'no critical angle' : 'θc ' + crit.toFixed(1) + '°' };
       }
 

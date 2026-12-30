@@ -36,7 +36,7 @@
       ui.slider({ label: 'Mass', min: 1, max: 50, step: 1, value: S.m, unit: 'kg', onInput: function (v) { S.m = v; forces(); show(); } });
       ui.select({
         label: 'Surface', value: S.surf,
-        options: Object.keys(SURF).map(function (k) { var o = SURF[k]; return { value: k, label: o.label + ' — μs ' + o.us.toFixed(2) + ', μk ' + o.uk.toFixed(2) }; }),
+        options: Object.keys(SURF).map(function (k) { var o = SURF[k]; return { value: k, label: o.label + ', μs ' + o.us.toFixed(2) + ', μk ' + o.uk.toFixed(2) }; }),
         onChange: function (v) { S.surf = v; forces(); show(); }
       });
       ui.slider({ label: 'Applied force (+ = up the ramp)', min: -300, max: 300, step: 5, value: 0, unit: 'N', onInput: function (v) { S.F = v; forces(); show(); } });
@@ -113,7 +113,7 @@
       function stateText() { return S.static || (S.v === 0 && S.a === 0) ? 'At rest' : S.v > 0 || (S.v === 0 && S.a > 0) ? 'Sliding up' : 'Sliding down'; }
       function show() {
         R.a(S.a); R.v(S.v); R.N(S.N); R.f(Math.abs(S.f)); R.net(S.m * S.a); R.crit(Math.atan(sf().us) / DEG);
-        state.textContent = stateText() + (S.static ? ' — static friction is ' + OL.fmt(Math.abs(S.f), 1) + ' N of a possible ' + OL.fmt(sf().us * S.N, 1) + ' N.' : ' — kinetic friction μk·N = ' + OL.fmt(sf().uk * S.N, 1) + ' N.');
+        state.textContent = stateText() + (S.static ? ', static friction is ' + OL.fmt(Math.abs(S.f), 1) + ' N of a possible ' + OL.fmt(sf().us * S.N, 1) + ' N.' : ', kinetic friction μk·N = ' + OL.fmt(sf().uk * S.N, 1) + ' N.');
       }
 
       ui.loop(function (dt) {

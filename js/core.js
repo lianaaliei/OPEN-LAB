@@ -484,7 +484,7 @@
     stage.textContent = ''; panel.textContent = ''; learnBody.textContent = ''; learnBtn.hidden = true;
     document.getElementById('exp-title').textContent = def.title;
     document.getElementById('exp-meta').textContent = def.section + ' · ' + (def.level || 'All levels');
-    document.title = def.title + ' — OPEN LAB';
+    document.title = def.title + ', OPEN LAB';
     current = def;
     OL.progress.update(function (p) { p.visited[id] = Date.now(); });
     currentUI = makeUI(stage, panel);
@@ -494,9 +494,9 @@
     var parts = (location.hash || '#/').replace(/^#\/?/, '').split('/');
     leaveExp();
     if (parts[0] === 'exp' && parts[1]) { openExp(parts[1]); return; }
-    document.title = 'OPEN LAB — Free Virtual Science Lab for Students';
+    document.title = 'OPEN LAB · Free Virtual Science Lab for Students';
     if (parts[0] === 'about') show('about');
-    else if (parts[0] === 'mylab') { document.title = 'My Lab — OPEN LAB'; show('mylab'); if (OL.renderMyLab) OL.renderMyLab(); }
+    else if (parts[0] === 'mylab') { document.title = 'My Lab · OPEN LAB'; show('mylab'); if (OL.renderMyLab) OL.renderMyLab(); }
     else { show('home'); renderHome(); }
   }
 

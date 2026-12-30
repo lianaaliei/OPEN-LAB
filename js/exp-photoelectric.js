@@ -69,7 +69,7 @@
       ui.group('Target & circuit');
       ui.select({
         label: 'Metal', value: S.metal,
-        options: Object.keys(METALS).map(function (k) { return { value: k, label: METALS[k].label + ' — φ = ' + METALS[k].phi + ' eV' }; }),
+        options: Object.keys(METALS).map(function (k) { return { value: k, label: METALS[k].label + ', φ = ' + METALS[k].phi + ' eV' }; }),
         onChange: function (v) { S.metal = v; update(); }
       });
       ui.slider({ label: 'Battery voltage', min: -8, max: 8, step: 0.05, value: 0, decimals: 2, unit: 'V', onInput: function (v) { S.V = v; update(); } });

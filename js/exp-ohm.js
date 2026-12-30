@@ -53,7 +53,7 @@
           { ul: ['Units: volts (V), amperes (A) and ohms (Ω). 1 mA = 0.001 A.', 'Double the voltage and the current doubles (if R stays the same).', 'Double the resistance and the current halves.', 'A graph of I against V for a fixed resistor is a straight line through the origin. Its gradient is 1/R.'] },
           { h: 'Power' },
           { f: 'P = V·I = I²·R' },
-          'The energy delivered to the resistor turns into heat — that is how heaters and toasters work.'
+          'The energy delivered to the resistor turns into heat, that is how heaters and toasters work.'
         ],
         quiz: [
           { q: 'A 6 V battery drives current through a 300 Ω resistor. The current is…', options: ['0.02 A', '50 A', '1800 A', '0.5 A'], answer: 0, why: 'I = 6 / 300 = 0.02 A = 20 mA.' },

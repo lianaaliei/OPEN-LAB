@@ -48,7 +48,7 @@
       ui.slider({ label: 'Damping (friction)', min: 0, max: 1, step: 0.01, value: 0, decimals: 2, unit: 'kg/s', onInput: function (v) { S.b = v; } });
       ui.select({
         label: 'Gravity', value: 'earth',
-        options: Object.keys(WORLDS).map(function (k) { return { value: k, label: WORLDS[k].label + ' — ' + WORLDS[k].g + ' m/s²' }; }),
+        options: Object.keys(WORLDS).map(function (k) { return { value: k, label: WORLDS[k].label + ', ' + WORLDS[k].g + ' m/s²' }; }),
         onChange: function (v) { S.world = v; rebase(); }
       });
 
